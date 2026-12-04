@@ -1,0 +1,9 @@
+{
+  "name": "godot-bullet-heaven",
+  "build": { "dockerfile": "Dockerfile" },
+  "remoteUser": "dev",
+  "mounts": ["source=claude-config,target=/home/dev/.claude,type=volume"],
+  "customizations": {
+    "vscode": { "extensions": ["geequlim.godot-tools"] }
+  }
+}
