@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/systems/enemy_manager.gd" id="4_enmgr"]
 [ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="5_tefeu"]
 [ext_resource type="Script" path="res://scripts/ui/results_panel.gd" id="6_o6xl0"]
+[ext_resource type="Script" path="res://scripts/systems/projectile_manager.gd" id="7_prjmg"]
 
 [node name="Main" type="Node2D" unique_id=714588574]
 script = ExtResource("1_sugp2")
@@ -15,6 +16,9 @@ script = ExtResource("2_jyhfs")
 
 [node name="EnemyManager" type="Node2D" parent="." unique_id=1203948571]
 script = ExtResource("4_enmgr")
+
+[node name="ProjectileManager" type="Node2D" parent="." unique_id=1862203417]
+script = ExtResource("7_prjmg")
 
 [node name="Player" parent="." unique_id=1731649429 instance=ExtResource("3_tbgi4")]
 

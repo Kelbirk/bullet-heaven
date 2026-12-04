@@ -11,6 +11,8 @@ const INVULN_TIME: float = 0.5
 const BASE_MOVE_SPEED: float = 200.0
 ## Fixed seed so runs (and tests) repeat exactly.
 const SPAWN_SEED: int = 1
+## Every run starts with this weapon only (docs/design.md, "Data format").
+const START_WEAPON_ID: StringName = &"magic_bolt"
 ## Remaining invulnerability below this counts as none, so float drift cannot add a frame.
 const TIME_EPSILON: float = 0.0001
 
@@ -24,10 +26,26 @@ var move_speed: float = BASE_MOVE_SPEED
 var spawn_seed: int = SPAWN_SEED
 ## Seconds of invulnerability left.
 var invuln_left: float = 0.0
+## Owned weapon ids, in the order they were gained.
+var weapons: Array[StringName] = []
+## Seconds until each owned weapon fires next; parallel to weapons.
+var weapon_cooldowns: PackedFloat32Array = []
+## Enemies killed this run.
+var kills: int = 0
 ## Set when the run is over; game.gd stops stepping the simulation.
 var ended: bool = false
 ## Why the run ended, e.g. &"death". Empty while running.
 var result: StringName = &""
+
+
+func _init() -> void:
+	add_weapon(START_WEAPON_ID)
+
+
+## Adds a weapon to the run, ready to fire on the next step.
+func add_weapon(id: StringName) -> void:
+	weapons.append(id)
+	weapon_cooldowns.append(0.0)
 
 
 func is_invulnerable() -> bool:

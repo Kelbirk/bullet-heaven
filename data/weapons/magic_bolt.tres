@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/weapon_data.gd" id="1_wpn01"]
+
+[resource]
+script = ExtResource("1_wpn01")
+id = &"magic_bolt"
+fantasy_name = "[Placeholder] Magic Bolt"
+real_name = "[Placeholder] Arm Cannon"
+damage = 5.0
+cooldown = 0.6
+speed = 350.0
+lifetime = 1.2
+radius = 5.0
+color = Color(0.6, 0.9, 1, 1)

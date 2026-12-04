@@ -43,13 +43,14 @@ func _initialize() -> void:
 	t.finish(self)
 
 
-## A run with no waves and the player standing still at the origin.
+## A run with no waves or weapons and the player standing still at the origin.
 func _fresh(game: Game) -> void:
 	TestUtils.release_all()
 	health_events.clear()
 	ended_events.clear()
 	game.schedule = []
 	game.start_run()
+	TestUtils.disarm(game)
 
 
 func _check_run_state(t: TestUtils) -> void:
@@ -161,6 +162,9 @@ func _check_restart(t: TestUtils, game: Game) -> void:
 	t.check(state.run_time == 0.0 and state.frame == 0 and not state.ended
 		and not state.is_invulnerable(), "restart resets time, frame and run status")
 	t.check(game.enemies.count() == 0, "restart clears the enemies")
+	t.check(game.projectiles.count() == 0, "restart clears the projectiles")
+	t.check(state.weapons == [RunState.START_WEAPON_ID] and state.kills == 0,
+		"restart starts with only the starting weapon and no kills")
 	t.check(game.player.position == Vector2.ZERO and game.camera.position == Vector2.ZERO,
 		"restart puts the player and camera at the origin")
 	t.check(not game.results_panel.visible, "restart hides the results panel")

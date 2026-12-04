@@ -21,9 +21,11 @@ var run_state: RunState
 var schedule: Array[WaveData] = []
 ## Replaceable by tests before stepping, to run their own schedule.
 var spawner: Spawner
+var weapons: WeaponSystem = WeaponSystem.new()
 
 @onready var grid: ArenaGrid = $ArenaGrid
 @onready var enemies: EnemyManager = $EnemyManager
+@onready var projectiles: ProjectileManager = $ProjectileManager
 @onready var player: Player = $Player
 @onready var camera: Camera2D = $Camera2D
 @onready var hud: Hud = $HUD
@@ -43,11 +45,13 @@ func _physics_process(delta: float) -> void:
 	step(delta)
 
 
-## Starts a run from scratch: a fresh RunState, no enemies, the player back at the origin.
+## Starts a run from scratch: a fresh RunState, no enemies or projectiles, the player back
+## at the origin.
 func start_run() -> void:
 	run_state = RunState.new()
 	spawner = Spawner.new(schedule, run_state.spawn_seed)
 	enemies.clear()
+	projectiles.clear()
 	player.reset()
 	camera.position = player.position
 	results_panel.hide()
@@ -69,10 +73,15 @@ func step(delta: float) -> void:
 	# 3. Move
 	player.move(delta)
 	enemies.step(delta, player.position)
+	projectiles.step(delta)
 	camera.position = player.position
-	# 5. Collide
+	# 4. Fire
+	weapons.fire(delta, run_state, player.position, player.facing, enemies, projectiles)
+	# 5. Collide (projectile damage lands here; dead enemies stay until Resolve)
+	projectiles.collide(enemies)
 	var contact: float = enemies.touching_damage(player.position, Player.RADIUS)
-	# 6. Resolve
+	# 6. Resolve (kills first, so a run that ends this step reports them)
+	run_state.kills += enemies.remove_dead()
 	_resolve_contact(delta, contact)
 	# 9. Render
 	_render()
@@ -99,6 +108,7 @@ func _render() -> void:
 	grid.view_center = camera.position
 	grid.queue_redraw()
 	enemies.queue_redraw()
+	projectiles.queue_redraw()
 	player.queue_redraw()
 
 

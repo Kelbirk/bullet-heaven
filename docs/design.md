@@ -305,8 +305,8 @@ Each frame runs the same fixed sequence, owned by game.gd, so systems never depe
 2.  Spawn: spawner.gd reads the wave schedule for the current run time and asks enemy_manager.gd to add enemies just outside the camera view.
 3.  Move: enemy_manager.gd steps every enemy by its behavior, with light separation between enemies using the spatial hash so they do not stack on one point. projectile_manager.gd steps every projectile along its velocity.
 4.  Fire: weapon_system.gd ticks each owned weapon's cooldown and asks the projectile manager for new shots.
-5.  Collide: projectiles against enemies, then enemies against the player, using distance checks on radii and a spatial hash grid (cell size about 64 px) so cost does not grow with the square of the entity count.
-6.  Resolve: apply damage, kill enemies at 0 HP, drop an XP gem at the enemy's position, and give the player 0.5 seconds of invulnerability after contact damage.
+5.  Collide: projectiles against enemies, then enemies against the player, using distance checks on radii and a spatial hash grid (cell size about 64 px) so cost does not grow with the square of the entity count. Projectile damage is applied here, so a later shot in the same step skips an enemy already at 0 HP; dead enemies stay in the arrays, and are skipped by every query, until Resolve.
+6.  Resolve: remove enemies at 0 HP and count the kills, drop an XP gem at the enemy's position, and give the player 0.5 seconds of invulnerability after contact damage.
 7.  Collect: xp_manager.gd pulls gems within the magnet radius toward the player and adds XP on pickup. At most 400 gems exist; past that, new XP is added to the nearest existing gem.
 8.  Level-up: when XP reaches the threshold, pause the tree and open the upgrade menu. If several levels are gained at once, the menu opens once per pending level, one after another.
 9.  Render: managers draw all entities with batched rendering (see Core architecture).

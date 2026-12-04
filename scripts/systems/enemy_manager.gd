@@ -2,8 +2,11 @@ class_name EnemyManager
 extends Node2D
 ## Every living enemy as a row in parallel arrays, drawn in one _draw() (docs/design.md,
 ## "Core architecture"). Rows are removed by moving the last row into the gap, so row
-## indexes are only stable within one step. The spatial hash is rebuilt at the end of step(),
-## so collision queries made after it see the final positions.
+## indexes are only stable until the next removal; uids are stable for an enemy's whole life.
+## The spatial hash is rebuilt at the end of step(); spawn() and remove() mark it stale, and
+## the next query rebuilds it, so a query never sees moved or missing rows.
+## Projectile hits lower hp during the Collide step, but dead rows stay (and are skipped by
+## queries) until remove_dead() in the Resolve step.
 
 ## Fraction of an overlap resolved per second; light, so crowds stay soft-edged.
 const SEPARATION_RATE: float = 30.0
@@ -17,11 +20,15 @@ var defs: Array[EnemyData] = []
 var type_index: PackedInt32Array = []
 var positions: PackedVector2Array = []
 var hp: PackedFloat32Array = []
+## Stable id per enemy, never reused within a run.
+var uids: PackedInt32Array = []
 
 var _def_lookup: Dictionary[StringName, int] = {}
 var _alive_by_id: Dictionary[StringName, int] = {}
 var _max_radius: float = 0.0
 var _hash: SpatialHash = SpatialHash.new()
+var _hash_stale: bool = false
+var _next_uid: int = 0
 
 
 func count() -> int:
@@ -42,6 +49,9 @@ func spawn(data: EnemyData, pos: Vector2) -> int:
 	type_index.append(_def_index(data))
 	positions.append(pos)
 	hp.append(data.max_hp)
+	uids.append(_next_uid)
+	_next_uid += 1
+	_hash_stale = true
 	_alive_by_id[data.id] = count_of(data.id) + 1
 	return count() - 1
 
@@ -54,17 +64,22 @@ func remove(index: int) -> void:
 	type_index[index] = type_index[last]
 	positions[index] = positions[last]
 	hp[index] = hp[last]
+	uids[index] = uids[last]
 	type_index.resize(last)
 	positions.resize(last)
 	hp.resize(last)
+	uids.resize(last)
+	_hash_stale = true
 
 
 func clear() -> void:
 	type_index.clear()
 	positions.clear()
 	hp.clear()
+	uids.clear()
 	_alive_by_id.clear()
 	_hash.clear(0)
+	_hash_stale = false
 
 
 ## Move step: each enemy runs its behavior toward target, then overlapping enemies push apart.
@@ -76,11 +91,50 @@ func step(delta: float, target: Vector2) -> void:
 	_rebuild_hash()
 
 
-## Collide step: total contact_damage of every enemy overlapping the circle at pos.
-## Valid after step(), which leaves the hash matching the final positions.
+func is_alive(index: int) -> bool:
+	return hp[index] > 0.0
+
+
+## Lowers an enemy's HP. It stays in the arrays until remove_dead().
+func damage(index: int, amount: float) -> void:
+	hp[index] -= amount
+
+
+## Resolve step: removes every enemy at 0 HP. Returns how many died.
+func remove_dead() -> int:
+	var dead: int = 0
+	# Highest index first: the row moved into each gap is then always a living one.
+	for i: int in range(count() - 1, -1, -1):
+		if not is_alive(i):
+			remove(i)
+			dead += 1
+	return dead
+
+
+## Rows that may overlap a circle of the given radius at pos (hash cells, no distance check).
+func candidates(pos: Vector2, radius: float) -> PackedInt32Array:
+	_ensure_hash()
+	return _hash.query(pos, radius + _max_radius)
+
+
+## Row of the living enemy nearest to pos within max_dist, or -1 if there is none.
+func nearest(pos: Vector2, max_dist: float) -> int:
+	var best: int = -1
+	var best_sq: float = max_dist * max_dist
+	for i: int in count():
+		var dist_sq: float = positions[i].distance_squared_to(pos)
+		if is_alive(i) and dist_sq <= best_sq:
+			best = i
+			best_sq = dist_sq
+	return best
+
+
+## Collide step: total contact_damage of every living enemy overlapping the circle at pos.
 func touching_damage(pos: Vector2, radius: float) -> float:
 	var total: float = 0.0
-	for i: int in _hash.query(pos, radius + _max_radius):
+	for i: int in candidates(pos, radius):
+		if not is_alive(i):
+			continue
 		var data: EnemyData = data_at(i)
 		var reach: float = radius + data.radius
 		if positions[i].distance_squared_to(pos) < reach * reach:
@@ -88,7 +142,13 @@ func touching_damage(pos: Vector2, radius: float) -> float:
 	return total
 
 
+func _ensure_hash() -> void:
+	if _hash_stale:
+		_rebuild_hash()
+
+
 func _rebuild_hash() -> void:
+	_hash_stale = false
 	var n: int = count()
 	_hash.clear(n)
 	for i: int in n:

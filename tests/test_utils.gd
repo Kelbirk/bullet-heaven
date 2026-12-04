@@ -67,6 +67,14 @@ static func step_game(game: Game, frames: int) -> void:
 		game.step(STEP)
 
 
+## Takes every weapon away from the current run, for tests of enemies or contact damage
+## that must not be shot. start_run() gives the starting weapon back.
+static func disarm(game: Game) -> void:
+	game.run_state.weapons.clear()
+	game.run_state.weapon_cooldowns.clear()
+	game.projectiles.clear()
+
+
 ## Prints a summary and exits the process: 0 if every check passed, 1 otherwise.
 func finish(tree: SceneTree) -> void:
 	if failures.is_empty():

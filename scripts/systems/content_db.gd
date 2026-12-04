@@ -5,10 +5,12 @@ extends Object
 ## Tests may call load_dir() on tests/data/ to add test-only content.
 
 const ENEMY_DIR: String = "res://data/enemies/"
+const WEAPON_DIR: String = "res://data/weapons/"
 ## Resource file extensions as listed by ResourceLoader (.res in exported builds).
 const RESOURCE_EXTENSIONS: PackedStringArray = ["tres", "res"]
 
 static var enemies: Dictionary[StringName, EnemyData] = {}
+static var weapons: Dictionary[StringName, WeaponData] = {}
 static var _loaded: bool = false
 
 
@@ -18,6 +20,7 @@ static func ensure_loaded() -> void:
 		return
 	_loaded = true
 	load_dir(ENEMY_DIR)
+	load_dir(WEAPON_DIR)
 
 
 ## Loads every resource in dir and files it by type and id. Returns the resources loaded.
@@ -30,6 +33,11 @@ static func load_dir(dir: String) -> Array[Resource]:
 			if enemies.has(enemy.id) and enemies[enemy.id] != enemy:
 				push_error("ContentDB: duplicate enemy id %s in %s" % [enemy.id, path])
 			enemies[enemy.id] = enemy
+		elif res is WeaponData:
+			var weapon: WeaponData = res
+			if weapons.has(weapon.id) and weapons[weapon.id] != weapon:
+				push_error("ContentDB: duplicate weapon id %s in %s" % [weapon.id, path])
+			weapons[weapon.id] = weapon
 		loaded.append(res)
 	return loaded
 
@@ -46,3 +54,8 @@ static func resource_paths(dir: String) -> PackedStringArray:
 ## The enemy with this id, or null if there is none.
 static func enemy(id: StringName) -> EnemyData:
 	return enemies.get(id, null)
+
+
+## The weapon with this id, or null if there is none.
+static func weapon(id: StringName) -> WeaponData:
+	return weapons.get(id, null)

@@ -82,8 +82,10 @@ func _check_contact(t: TestUtils, game: Game) -> void:
 func _check_enemies(t: TestUtils, game: Game) -> void:
 	t.check(game.enemies != null, "main scene has an EnemyManager")
 	t.check(game.enemies.count() > 0, "enemies exist once the first wave has started")
-	# Stay invulnerable so 50 s in a crowd tests the wave cap, not dying (damage_test.gd does that).
+	# Stay invulnerable so 50 s in a crowd tests the wave cap, not dying (damage_test.gd does that),
+	# and unarmed so kills do not hold the count under the cap (weapon_test.gd tests weapons).
 	game.run_state.invuln_left = WAVE_INVULN_SECONDS
+	TestUtils.disarm(game)
 	var peak: int = 0
 	TestUtils.hold([&"move_left"])
 	for i: int in WAVE_FRAMES:
