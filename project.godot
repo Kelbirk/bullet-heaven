@@ -1,0 +1,9 @@
+; Engine configuration file.
+; Pinned to Godot 4.7.2-stable. Project settings are added in milestone M0.
+
+config_version=5
+
+[application]
+
+config/name="Bullet Heaven"
+config/features=PackedStringArray("4.7")

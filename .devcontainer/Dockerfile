@@ -22,4 +22,4 @@ RUN userdel -r ubuntu \
  && useradd -m -u 1000 -s /bin/bash dev \
  && mkdir -p /home/dev/.claude && chown -R dev:dev /home/dev
 USER dev
-WORKDIR /workspace
+WORKDIR /workspaces/bullet-heaven

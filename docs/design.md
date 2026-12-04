@@ -27,7 +27,7 @@ Seven pillars make the game read as a power-fantasy manhwa instead of a plain su
 4.  Growth no one else has. Other fighters hit a hard cap at their rank. The protagonist's uncapped growth looks like a chosen hero's gift, and is revealed to be what the implants were built to do.
 5.  Spectacle on a schedule. Skills evolve at set levels into bigger forms, with large damage numbers and screen-filling effects at the payoff moments.
 6.  A story worth the next run. Every gate is followed by a short scene that reveals something or raises the stakes, and chapters end on a cliffhanger.
-Readable, not overwhelming. The game is a bullet-heaven in feel, but it does not win by flooding the screen. Difficulty comes from fewer, tougher enemies with distinct behaviors and telegraphed attacks. Defaults to tune: most waves put 10 to 40 enemies on screen, there is a hard cap of 150, and elites and gate bosses carry the spectacle.
+7.  Readable, not overwhelming. The game is a bullet-heaven in feel, but it does not win by flooding the screen. Difficulty comes from fewer, tougher enemies with distinct behaviors and telegraphed attacks. Defaults to tune: most waves put 10 to 40 enemies on screen, there is a hard cap of 150, and elites and gate bosses carry the spectacle.
 Genre elements and the systems that carry them
 Manhwa element
 Game system
@@ -84,6 +84,14 @@ Intellect
 XP gain and skill area
 Perception
 Pickup radius and critical chance
+Every stat starts at 5. Each point above 5 gives (defaults to tune, no cap):
+• Might: +5% skill damage.
+• Agility: −2% cooldown, applied multiplicatively (0.98 ^ points).
+• Vitality: +10 max HP and +0.1 HP per second regeneration.
+• Intellect: +3% XP gain and +2% skill area.
+• Perception: +4% pickup radius and +1% critical chance (critical hits do 2× damage).
+The formulas live in scripts/systems/stat_calc.gd as named constants.
+Protagonist rank. The rank in the save starts at E and rises to a gate's rank the first time a gate of that rank is cleared. In the first playable it is display-only.
 Story and campaign loop
 The first playable covers the prologue and Chapter 1. The full story is four acts: a summoned-hero fantasy in Acts 1 and 2, an unwinnable invasion that breaks the fantasy in Act 3, and a war the protagonist finally fights with open eyes in Act 4. All names below are placeholders to be replaced with your own.
 Premise. A kingdom in crisis summons a hero from another world. He is celebrated as the chosen one, trained against local bandits, then sent to crush a rebellion and hunt monsters. When orcs invade, he meets a battle he cannot win. In the cutscene that follows, the truth comes out: he never left his world. He was a South Korean soldier, critically wounded and captured when North Korea invaded. His captors, with Chinese backing, rebuilt him as a cyborg weapon and a propaganda figure and fed his senses a fantasy. Except for the early training against real thieves, he has been fighting South Korean forces the whole time, until US forces captured him. In Act 4 he fights alongside US and South Korean forces to end the invasion.
@@ -116,15 +124,20 @@ The reveal and the perception filter
 • Tone. The protagonist has unknowingly fought South Korean forces, so the reveal and Act 4 treat that with weight and give him a reason to set it right, not a shock to move past.
 Chapter format. Each chapter is a dialogue scene before a gate, the gate run itself, and a dialogue scene after the first clear. Dialogue is a portrait and a text box driven by JSON files, so the text can be edited without touching code.
 A failed run skips the outro scene and goes straight from the results back to the hub, with its consolation stat point.
+Scene flow. hub.tscn is the main scene and doubles as the title screen (New Game / Continue). New game: prologue (dialogue.tscn) → hub. Entering a gate: intro scene if any and not yet seen → main.tscn → results panel → outro scene on first clear, or loss_chapter on a scripted loss → hub. meta_state.gd performs every scene change.
 Tech baseline and folder layout
-Use one pinned Godot 4.x stable release, GDScript with static typing, and only six hand-made scenes. The editor on Windows and the headless binary in the container must be the same version, or scene and import files churn. Record the version in the README and the Dockerfile.
+Use one pinned Godot 4.x stable release, GDScript with static typing, and only six hand-made scenes. The editor on Windows and the headless binary in the container must be the same version, or scene and import files churn. Record the version in the README and the Dockerfile. The pinned version is Godot 4.7.2-stable.
+The Godot project (project.godot) sits at the repository root, so res:// is the repo root. In the dev container that is /workspaces/bullet-heaven. Commit the .uid files Godot generates; ignore .godot/.
+project.godot sets the untyped-declaration warning to error, so the typing rule is enforced by the engine.
+Autoloads: MetaState (scripts/core/meta_state.gd) only. It owns permanent progress, the save file, display-name lookup, and scene changes. ContentDB is a static class filled once at startup, not an autoload. Everything inside a run hangs off game.gd in main.tscn.
+Viewport: 1280×720 with canvas_items stretch. The arena is unbounded, with a background grid drawn in code so movement reads.
 Scenes (the only .tscn files)
 Scene
 Purpose
 main.tscn
-Gate run root: camera, managers, HUD, upgrade menu, System messages, results panel
+Gate run root: camera, managers, HUD, upgrade menu, System messages, pause menu, results panel. Pause menu, results panel and message panel are plain nodes in this scene with their own scripts, not separate scenes.
 player.tscn
-Player body, collision shape, weapon holder
+Player node (a Node2D with a radius; no physics body, since collision is distance checks), weapon holder
 hud.tscn
 Health bar, XP bar, timer, level label
 upgrade_menu.tscn
@@ -134,30 +147,37 @@ Between runs: status window, stat allocation, gate select
 dialogue.tscn
 Portrait and text box that plays story scenes from JSON
 Folder layout
-res://
-  project.godot
+res://  (the repository root)
+  project.godot, README.md, CLAUDE.md, .gitignore
+  docs/             design.md
   data/
     weapons/        one .tres per weapon (skills in the story)
     enemies/        one .tres per enemy type
     upgrades/       one .tres per upgrade
     gates/          one .tres per gate (rank, waves, boss, rewards)
-    story/          characters.json, chapter_01.json, chapter_02.json, ...
+    story/          characters.json, chapter_01.json, chapter_02.json, ...,
+                    story_config.json (start_scene), system_messages.json (message templates)
   scripts/
     resources/      weapon_data.gd, enemy_data.gd, upgrade_data.gd,
                     wave_data.gd, gate_data.gd
     systems/        enemy_manager.gd, projectile_manager.gd, spawner.gd,
                     xp_manager.gd, upgrade_manager.gd, weapon_system.gd,
-                    story_manager.gd, system_messages.gd
+                    story_manager.gd, system_messages.gd,
+                    spatial_hash.gd, content_db.gd (id lookup at startup),
+                    stat_calc.gd (effective-stat formulas), enemy_behaviors.gd
     entities/       player.gd
     core/           game.gd, run_state.gd, meta_state.gd, save_system.gd
-    ui/             hud.gd, upgrade_menu.gd, status_window.gd, hub.gd, dialogue.gd
+    ui/             hud.gd, upgrade_menu.gd, status_window.gd, hub.gd, dialogue.gd,
+                    pause_menu.gd, results_panel.gd, message_panel.gd
   scenes/           the six scenes above
-  tests/            smoke_test.gd, story_test.gd
+  tests/            smoke_test.gd, story_test.gd, validate_data.gd, bench.gd,
+                    test_utils.gd, run_all.sh
+    data/           test_gate.tres, test_enemy.tres (test-only content, never shown in gate select)
 
 user://save.json    the save file, written outside the project folder
 Enemies, projectiles, and XP gems have no scenes. They are rows in manager arrays (next section).
 Core architecture
-Enemies, projectiles, and XP gems are rows in manager-owned arrays, never nodes, and each manager draws its whole population in one batched call. That keeps 150 enemies cheap with room to spare, and it is less code than managing a hundred scene instances.
+Enemies, projectiles, and XP gems are rows in manager-owned arrays, never nodes, and each manager draws its whole population in one batched call: a single Node2D per manager whose _draw() draws every row (Godot batches these canvas commands). Switch a manager to MultiMesh only if profiling shows the need. That keeps 150 enemies cheap with room to spare, and it is less code than managing a hundred scene instances.
 Read top to bottom: game.gd calls each system in a fixed order, the systems act on the managers and the player, and the managers read their definitions from the data files.
 Outside the run. meta_state.gd, save_system.gd, story_manager.gd, and system_messages.gd sit beside this diagram and are not part of the per-frame loop. meta_state.gd holds permanent stats, unlocked skills, and story flags, and is the only code that talks to save_system.gd. story_manager.gd plays dialogue scenes from JSON. system_messages.gd only queues pop-ups, which game.gd and the hub post to it.
 Data format
@@ -173,14 +193,23 @@ enum Kind { PROJECTILE, ORBIT, PULSE }
 @export var damage: float = 5.0
 @export var cooldown: float = 1.0      # seconds between shots
 @export var count: int = 1             # projectiles per shot or orbiting bodies
-@export var speed: float = 300.0
-@export var lifetime: float = 1.5
-@export var radius: float = 6.0
+@export var speed: float = 300.0       # PROJECTILE: px/s. ORBIT: degrees/s.
+@export var lifetime: float = 1.5      # PROJECTILE: seconds alive. PULSE: seconds the effect shows.
+@export var radius: float = 6.0        # size of one projectile or orbiting body
+@export var area: float = 0.0          # ORBIT: orbit distance. PULSE: blast radius. Scaled by Intellect.
 @export var pierce: int = 0            # extra enemies a shot passes through
 @export var color: Color = Color.WHITE
+PROJECTILE weapons aim at the nearest enemy; with no enemy in range they fire in the player's facing direction.
 # scripts/resources/enemy_data.gd
 class_name EnemyData extends Resource
+enum Behavior { CHASE, CHARGER, RANGED, TANK }
 @export var id: StringName
+@export var behavior: Behavior = Behavior.CHASE
+@export var attack_range: float = 0.0      # CHARGER: dash trigger distance. RANGED: preferred distance.
+@export var attack_cooldown: float = 2.0   # seconds between dashes or shots
+@export var telegraph_time: float = 0.6    # wind-up shown before a dash or shot
+@export var attack_speed: float = 300.0    # CHARGER: dash speed. RANGED: projectile speed.
+@export var attack_damage: float = 5.0     # RANGED: projectile damage
 @export var fantasy_name: String       # shown before the reveal, e.g. "Bandit Cutthroat"
 @export var real_name: String          # shown after the reveal
 @export var max_hp: float = 10.0
@@ -191,6 +220,7 @@ class_name EnemyData extends Resource
 @export var color: Color = Color.RED          # fantasy look
 @export var real_color: Color = Color.GRAY    # real look, used after the reveal
 @export var unkillable: bool = false   # true for scripted-loss champions
+CHASE walks straight at the player. CHARGER walks, stops and flashes for telegraph_time, then dashes. RANGED keeps attack_range away and fires telegraphed shots. TANK is a slow, high-HP chaser that is not pushed by separation. Behaviors live in enemy_behaviors.gd; a new behavior is new code, like a new weapon kind. Enemy shots go through projectile_manager.gd with a hostile flag and only collide with the player.
 # scripts/resources/upgrade_data.gd
 class_name UpgradeData extends Resource
 enum Op { ADD, MULTIPLY }
@@ -203,6 +233,9 @@ enum Op { ADD, MULTIPLY }
 @export var amount: float = 1.0
 @export var max_stacks: int = 5
 @export var weight: float = 1.0        # relative chance of being offered
+@export var grants_weapon: StringName  # if set, picking this card adds that weapon to the run; stat/op/amount are ignored
+Player stats an upgrade may target with &"player": move_speed, max_hp, regen, pickup_radius, crit_chance, xp_gain.
+Each run starts with magic_bolt only. Every other unlocked skill appears as a grants_weapon card (max_stacks 1). Upgrades that target a weapon the run does not own are never offered.
 # scripts/resources/wave_data.gd  (the entries of a gate's waves list)
 class_name WaveData extends Resource
 @export var start_time: float          # seconds into the run
@@ -238,6 +271,7 @@ Permanent progress (saved to user://save.json)
   "seen_scenes": [],
   "flags": {}
 }
+On load, any key missing from the file is filled from these defaults. version is kept for future migrations.
 Story (data/story/chapter_01.json and characters.json)
 {
   "id": "ch01_awakening",
@@ -247,12 +281,15 @@ Story (data/story/chapter_01.json and characters.json)
       "lines": [
         { "speaker": "narrator", "text": "[Placeholder] A pale blue window hangs in the air." },
         { "speaker": "protagonist", "text": "[Placeholder] What is this?" }
-      ]
+      ],
+      "sets_flags": ["saw_status_window"]
     }
-  ],
-  "sets_flags": ["saw_status_window"]
+  ]
 }
+Flags are set per scene, when that scene finishes. Scene ids are unique across all chapter files, and the gate fields intro_chapter, outro_chapter and loss_chapter hold scene ids.
 Each entry in characters.json has an id, a display_name, and a placeholder portrait color.
+data/story/story_config.json holds { "start_scene": "prologue" }, so no scene id is hard-coded.
+data/story/system_messages.json maps message ids to templates, e.g. { "level_up": "[Level Up] Lv.{level}", "boss_spawn": "[Warning] Gate boss detected", "gate_cleared": "[Gate Cleared]" }.
 Rules for data
 • Weapons, enemies, upgrades, and gates are looked up by id once at startup into dictionaries, never by path at runtime.
 • Upgrades change a stat by name. The weapon system reads effective stats as base value plus permanent stat bonuses plus applied upgrades, so there is no per-weapon upgrade code.
@@ -261,25 +298,26 @@ Rules for data
 • Permanent stats are copied into RunState at run start. A run never writes back to them.
 • Only meta_state.gd reads or writes the save file, through save_system.gd, and it saves after every gate result and stat change.
 • Story text lives only in data/story/*.json, never in scripts.
-• A new weapon kind (a new behavior, not new numbers) is the only content change that needs new code.
+• A new weapon kind or a new enemy behavior (new behavior, not new numbers) are the only content changes that need new code.
 Game loop and systems
-Each frame runs the same fixed sequence, owned by game.gd, so systems never depend on node order in the scene tree.
+Each frame runs the same fixed sequence, owned by game.gd, so systems never depend on node order in the scene tree. game.gd exposes step(delta: float) and calls it from _physics_process (60 Hz). Tests call step() directly with a fixed delta and scripted input, so runs are repeatable.
 1.  Input: the player node reads movement and sets its velocity.
 2.  Spawn: spawner.gd reads the wave schedule for the current run time and asks enemy_manager.gd to add enemies just outside the camera view.
-3.  Move: enemy_manager.gd steps every enemy toward the player. projectile_manager.gd steps every projectile along its velocity.
+3.  Move: enemy_manager.gd steps every enemy by its behavior, with light separation between enemies using the spatial hash so they do not stack on one point. projectile_manager.gd steps every projectile along its velocity.
 4.  Fire: weapon_system.gd ticks each owned weapon's cooldown and asks the projectile manager for new shots.
 5.  Collide: projectiles against enemies, then enemies against the player, using distance checks on radii and a spatial hash grid (cell size about 64 px) so cost does not grow with the square of the entity count.
 6.  Resolve: apply damage, kill enemies at 0 HP, drop an XP gem at the enemy's position, and give the player 0.5 seconds of invulnerability after contact damage.
-7.  Collect: xp_manager.gd pulls gems within the magnet radius toward the player and adds XP on pickup.
-8.  Level-up: when XP reaches the threshold, pause the tree and open the upgrade menu.
+7.  Collect: xp_manager.gd pulls gems within the magnet radius toward the player and adds XP on pickup. At most 400 gems exist; past that, new XP is added to the nearest existing gem.
+8.  Level-up: when XP reaches the threshold, pause the tree and open the upgrade menu. If several levels are gained at once, the menu opens once per pending level, one after another.
 9.  Render: managers draw all entities with batched rendering (see Core architecture).
 Defaults to tune
 • XP needed for the next in-run level is 5 + 4 × level. In-run levels reset every run, while permanent stats do not.
 • The upgrade menu offers 3 distinct upgrades, picked by weight from those not at max_stacks.
-• A gate's waves run for its duration, then the boss spawns. The run ends when the boss dies (a clear), the player dies (a fail), or the player leaves. A scripted_loss gate is different: its champions cannot be killed, and it always ends in defeat, at death or when the timer runs out, followed by its loss_chapter.
-• Every run ends on a results panel with time, kills, and rewards. A clear awards the gate's stat points, its skill unlock, and its outro scene. A fail awards 1 stat point, so a bad run still moves the character forward.
-• Level-ups, boss spawns, and results post short System messages to a corner queue. They never pause play. Only the upgrade menu pauses the tree.
-• Before the reveal, the filter can glitch at low HP and in late Act 2 gates: a System message and a one-frame swap to the real name and color, driven by data and not by per-gate code.
+• A gate's waves run for its duration, then the boss spawns. Waves stop when the boss spawns; enemies already alive stay, and the timer keeps counting. The run ends when the boss dies (a clear), the player dies (a fail), or the player leaves from the pause menu (a fail that awards nothing). A scripted_loss gate is different: its champions cannot be killed, and it always ends in defeat, at death or when the timer runs out, followed by its loss_chapter.
+• Every run ends on a results panel with time, kills, and rewards. A first clear awards the gate's stat points, its skill unlock, and its outro scene. A repeat clear awards 1 stat point. A fail by death awards 1 stat point, so a bad run still moves the character forward. Leaving awards 0, so quitting cannot be used to farm points.
+• Level-ups, boss spawns, and results post short System messages to a corner queue. They never pause play. Only the upgrade menu and the pause menu pause the tree. The message panel, menus and results panel use PROCESS_MODE_ALWAYS so they keep working while paused.
+• Damage numbers are another array of rows (position, value, age) drawn in one batch, like enemies.
+• Before the reveal, the filter can glitch at low HP and in late Act 2 gates: a System message and a brief (about 0.15 s) swap to the real name and color, driven by data and not by per-gate code.
 • All run state (health, XP, level, owned weapons, applied upgrades, timer, permanent stats) lives in one RunState object. A restart creates a fresh one, so nothing leaks between runs.
 Conventions
 These rules keep files small and edits cheap, which is what keeps token cost down.
@@ -317,32 +355,52 @@ None
 A new weapon kind
 Add a branch in weapon_system.gd and a value in WeaponData.Kind
 Yes
+A new enemy behavior
+Add a function in enemy_behaviors.gd and a value in EnemyData.Behavior
+Yes
 Testing
 The agent must run the smoke test and the data validation before it reports any task as finished, and it must report the result. Both run headless in the container, so no display is needed.
+There is no test framework. Every test is a plain `extends SceneTree` script that calls quit(1) on the first failure and quit(0) on success. Shared helpers (assertions, stepping game.gd, scripted input) live in tests/test_utils.gd, and tests/run_all.sh runs import, every test script and the validation, and exits non-zero if any fails. Tests use test-only content from tests/data/ (a short test gate with a weak boss).
 Smoke test (tests/smoke_test.gd)
 • Loads main.tscn and steps the simulation for a fixed number of frames with scripted player input.
 • Asserts there are no script errors, enemies exist after the first wave starts, the enemy count never exceeds the configured caps, and the player takes damage when touched.
 • Injects XP and asserts the upgrade menu opens and an applied upgrade changes the stat it names.
 • Starts a new game, skips through the prologue, clears a short test gate, and asserts that the stat-point reward and story flags are saved.
 • Exits with a non-zero code on any failure, so the agent cannot miss it.
-Data validation
+Data validation (tests/validate_data.gd; covers data/ and tests/data/)
 • Every enemy_id in a gate's waves, and every gate boss_id, exists in data/enemies/.
-• Every upgrade target is a known weapon id or player, and every stat exists on its target.
+• Every upgrade target is a known weapon id or player, and every stat exists on its target (for player, one of the listed player stats). Every grants_weapon is a known weapon id.
+• Every scene id is unique across chapter files, and story_config.json's start_scene exists.
 • No resource has a zero or negative cooldown, speed, or HP.
 • Every gate's intro_chapter, outro_chapter, loss_chapter, and requires ids exist, and the requires chain has no cycle.
 • Every chapter's speaker ids exist in characters.json.
 • Every weapon, enemy, and gate has both a fantasy_name and a real_name.
 • Every scripted_loss gate has a loss_chapter and at least one unkillable enemy.
 • A default save written to disk and loaded again is identical.
-Running it: use the pinned headless Godot binary with --headless --path . --script tests/smoke_test.gd. Check the exact flags against godot --help for the pinned version, and record the working command in the README.
+Benchmark (tests/bench.gd): fills the run with 150 enemies and 100 projectiles, steps it for a fixed number of frames, and fails if the average step time goes over its budget.
+Running it: use the pinned headless Godot binary with --headless --path . --script tests/smoke_test.gd. Check the exact flags against godot --help for the pinned version, and record the working command in the README. Verify in the first milestone whether autoloads are loaded under --script in 4.7.2; if not, tests set up MetaState themselves.
 What tests cannot judge: headless runs measure simulation cost, not frame rate or feel. You playtest each slice in the Windows editor and report what is wrong.
 Milestones
-Build in seven vertical slices, in this order. Each slice is committed, playtested by you, and followed by a fresh agent session that starts from this document. The first four slices build the combat loop and the System layer. The fifth adds the story. After the seventh, the first playable is done, and the later acts build on it.
+Build in seven vertical slices, in this order. Each slice is committed, playtested by you, and followed by a fresh agent session that starts from this document. The first four slices build the combat loop and the System layer. The fifth adds the story. After the seventh, the first playable is done, and the later acts build on it. Each slice is split into smaller milestones (M0 to M13); each milestone is playable, adds or extends a test, and gets its own commit.
+0.  Setup. M0 Skeleton: project.godot at the repo root, input map, typed-warning setting, .gitignore, README with version and commands, tests/run_all.sh. Done when import and the smoke run are clean and run_all.sh exits 0.
 1.  Walk. A player moves in an empty arena and the camera follows. Done when the smoke test boots the scene and scripted input moves the player.
+    M1 Player moves: WASD/gamepad, camera follow, background grid.
 2.  Shoot and die. One enemy type chases the player and one projectile weapon auto-fires. Done when a scripted run kills enemies and the player can take contact damage.
+    M2 Enemies chase: EnemyData, ContentDB, EnemyManager arrays, simple spawner, batched draw, separation. Test: enemies appear, stay under the cap, and close in.
+    M3 Contact damage and death: HP, 0.5 s invulnerability, health bar, game over, restart. Test: damage once per window, run_ended at 0 HP, restart gives a fresh RunState.
+    M4 One auto-firing weapon: WeaponData (projectile), ProjectileManager, WeaponSystem, spatial hash. Test: a scripted run kills at least N enemies; pierce works.
 3.  Progress. XP gems drop, levels trigger the 3-card upgrade menu, and RunState tracks it all. Done when injected XP opens the menu and the chosen upgrade changes a stat.
+    M5 XP and levels: gems, magnet, XP bar, level label, timer. Test: kill → gem → XP; threshold 5 + 4 × level.
+    M6 Upgrade menu: UpgradeData, weighted picks, pause, effective stats. Test: injected XP opens the menu, the pick changes the named stat, max_stacks holds.
 4.  System and hub. The status window, permanent stat points, the save file, and System messages. Done when stat points spent in the hub survive a restart and change the next run's stats.
+    M7 Save and hub: MetaState, SaveSystem, status window, stat spending, stats copied into RunState. Test: save round-trip; spent points change the next run.
+    M8 System messages: corner queue fed from system_messages.json. Test: posting never pauses; order and timeouts are right.
 5.  Gate and story. The dialogue runner, GateData, the gate boss, and the prologue and Chapter 1 scenes. Done when a new game plays the prologue, clears the first bandit-camp gate, shows the outro scene, and the story validation passes.
+    M9 Gates and boss: GateData/WaveData, gate select, boss spawn, clear/fail/leave, results panel, rewards. Test: the test gate clear saves points and the cleared gate; fail gives 1, leave gives 0.
+    M10 Dialogue and story: dialogue.tscn, characters.json, prologue and Chapter 1 scenes, flags. Test (story_test.gd): new game → prologue → gate → outro, flags saved.
 6.  Content. The remaining weapon kinds, 4 enemy types, and the gate's wave list. Done when data validation passes and a scripted 10-minute gate run completes without errors.
-7.  Scale and polish. Enemy counts up to the performance ceiling, hit flashes, screen shake, results panel, restart. Done when you confirm 60 FPS with 150 enemies in your own playtest, and that fights still read clearly.
+    M11 Orbit and pulse weapons, their upgrades, grants_weapon cards.
+    M12 4 enemy behaviors, hostile projectiles, the full bandit-camp wave list and boss; scripted 600 s headless run.
+7.  Scale and polish. Enemy counts up to the performance ceiling, hit flashes, screen shake, damage numbers, pause menu, results panel, restart. Done when bench.gd passes and you confirm 60 FPS with 150 enemies in your own playtest, and that fights still read clearly.
+    M13 Benchmark, hit flash, screen shake, damage numbers, pause menu.
 After the first playable. Act 2 adds rebellion and monster gates, with the filter glitches. Act 3 adds the orc invasion, the scripted-loss gate, and the reveal cutscene. Act 4 adds the allied field base, missions with real names, and the final gates. Build the perception filter (dual names and looks, and truth_revealed) before Act 3, because the reveal depends on it.
