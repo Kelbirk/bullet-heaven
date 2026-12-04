@@ -8,6 +8,7 @@ extends RefCounted
 ## Fixed simulation step used by every test (matches physics_ticks_per_second = 60).
 const STEP: float = 1.0 / 60.0
 const MAIN_SCENE: String = "res://scenes/main.tscn"
+const MOVE_ACTIONS: Array[StringName] = [&"move_left", &"move_right", &"move_up", &"move_down"]
 
 var test_name: String
 var checks: int = 0
@@ -42,8 +43,22 @@ func load_game(tree: SceneTree) -> Game:
 	check(game != null, "main.tscn root has game.gd")
 	if game == null:
 		return null
+	# Only explicit step() calls advance the run, so awaited frames cannot move anything.
+	game.set_physics_process(false)
 	tree.root.add_child(game)
 	return game
+
+
+## Scripted input: presses the given input actions at full strength until release_all().
+static func hold(actions: Array[StringName]) -> void:
+	for action: StringName in actions:
+		Input.action_press(action)
+
+
+## Releases every movement action.
+static func release_all() -> void:
+	for action: StringName in MOVE_ACTIONS:
+		Input.action_release(action)
 
 
 ## Steps the simulation directly, independent of real frame timing.
