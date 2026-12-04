@@ -7,6 +7,8 @@ const BOOT_FRAMES: int = 120
 const MOVE_FRAMES: int = 60
 ## Allowed error in pixels for movement after MOVE_FRAMES steps.
 const MOVE_TOLERANCE: float = 0.5
+## Long enough for the placeholder wave to reach its cap (40 at 1/s), with the player moving.
+const WAVE_FRAMES: int = 60 * 50
 
 
 func _initialize() -> void:
@@ -16,6 +18,7 @@ func _initialize() -> void:
 		await process_frame  # let _ready run before stepping
 		_check_boot(t, game)
 		_check_movement(t, game)
+		_check_enemies(t, game)
 	_check_grid(t)
 	t.finish(self)
 
@@ -57,6 +60,24 @@ func _check_movement(t: TestUtils, game: Game) -> void:
 	t.check(game.player.facing.is_equal_approx(Vector2.ONE.normalized()), "facing keeps the last direction")
 	t.check(game.camera.position == game.player.position, "camera still on the player after stopping")
 	t.check(game.grid.view_center == game.camera.position, "grid view follows the camera")
+
+
+func _check_enemies(t: TestUtils, game: Game) -> void:
+	t.check(game.enemies != null, "main scene has an EnemyManager")
+	t.check(game.enemies.count() > 0, "enemies exist once the first wave has started")
+	var peak: int = 0
+	TestUtils.hold([&"move_left"])
+	for i: int in WAVE_FRAMES:
+		game.step(TestUtils.STEP)
+		peak = maxi(peak, game.enemies.count())
+	TestUtils.release_all()
+	t.check(peak == Game.PLACEHOLDER_MAX_ALIVE,
+		"enemy count reaches the wave cap and never exceeds it (peak %d)" % peak)
+	var limit: float = Spawner.spawn_radius(game.get_viewport_rect().size) + Spawner.RECYCLE_MARGIN
+	var all_near: bool = true
+	for p: Vector2 in game.enemies.positions:
+		all_near = all_near and p.distance_to(game.player.position) <= limit
+	t.check(all_near, "enemies stay within the recycle ring while the player runs")
 
 
 func _check_grid(t: TestUtils) -> void:

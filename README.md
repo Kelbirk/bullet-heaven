@@ -34,5 +34,6 @@ Verified for 4.7.2: autoloads are loaded under `--script` and are already in the
 - Viewport 1280×720, `canvas_items` stretch.
 - Untyped declarations are errors (`debug/gdscript/warnings/untyped_declaration = Error`).
 - Input actions: `move_left`, `move_right`, `move_up`, `move_down` (WASD, arrow keys, left stick, d-pad) and `pause` (Esc, gamepad Start).
-- `scenes/main.tscn` (root `Game`, `scripts/core/game.gd`) holds `ArenaGrid`, a `Player` instance (`scenes/player.tscn`) and a `Camera2D` that `game.gd` moves onto the player each step.
+- `scenes/main.tscn` (root `Game`, `scripts/core/game.gd`) holds `ArenaGrid`, `EnemyManager`, a `Player` instance (`scenes/player.tscn`) and a `Camera2D` that `game.gd` moves onto the player each step.
+- Enemies are `EnemyData` resources in `data/enemies/`, loaded by id through `ContentDB`. Until gates exist (M9), `game.gd` runs a placeholder wave of `bandit_thug`.
 - Main scene is `scenes/main.tscn` until the hub exists (milestone M7), then `scenes/hub.tscn`.

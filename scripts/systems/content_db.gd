@@ -1,0 +1,48 @@
+class_name ContentDB
+extends Object
+## Content lookup by id, filled once at startup (docs/design.md, "Rules for data").
+## A static class, not an autoload: call ensure_loaded() before the first lookup.
+## Tests may call load_dir() on tests/data/ to add test-only content.
+
+const ENEMY_DIR: String = "res://data/enemies/"
+## Resource file extensions as listed by ResourceLoader (.res in exported builds).
+const RESOURCE_EXTENSIONS: PackedStringArray = ["tres", "res"]
+
+static var enemies: Dictionary[StringName, EnemyData] = {}
+static var _loaded: bool = false
+
+
+## Loads every data directory once. Safe to call repeatedly.
+static func ensure_loaded() -> void:
+	if _loaded:
+		return
+	_loaded = true
+	load_dir(ENEMY_DIR)
+
+
+## Loads every resource in dir and files it by type and id. Returns the resources loaded.
+static func load_dir(dir: String) -> Array[Resource]:
+	var loaded: Array[Resource] = []
+	for path: String in resource_paths(dir):
+		var res: Resource = load(path)
+		if res is EnemyData:
+			var enemy: EnemyData = res
+			if enemies.has(enemy.id) and enemies[enemy.id] != enemy:
+				push_error("ContentDB: duplicate enemy id %s in %s" % [enemy.id, path])
+			enemies[enemy.id] = enemy
+		loaded.append(res)
+	return loaded
+
+
+## Full paths of the resource files directly inside dir.
+static func resource_paths(dir: String) -> PackedStringArray:
+	var paths: PackedStringArray = []
+	for file: String in ResourceLoader.list_directory(dir):
+		if file.get_extension() in RESOURCE_EXTENSIONS:
+			paths.append(dir.path_join(file))
+	return paths
+
+
+## The enemy with this id, or null if there is none.
+static func enemy(id: StringName) -> EnemyData:
+	return enemies.get(id, null)

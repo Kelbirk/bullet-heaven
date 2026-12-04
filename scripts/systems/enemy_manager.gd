@@ -1,0 +1,114 @@
+class_name EnemyManager
+extends Node2D
+## Every living enemy as a row in parallel arrays, drawn in one _draw() (docs/design.md,
+## "Core architecture"). Rows are removed by moving the last row into the gap, so row
+## indexes are only stable within one step.
+
+## Fraction of an overlap resolved per second; light, so crowds stay soft-edged.
+const SEPARATION_RATE: float = 30.0
+## Below this distance two enemies count as coincident and get a fixed push direction.
+const COINCIDENT_EPSILON: float = 0.001
+## Golden angle in radians: spreads the push directions of coincident pairs.
+const COINCIDENT_ANGLE_STEP: float = 2.39996
+
+## Enemy types seen so far; type_index points into this.
+var defs: Array[EnemyData] = []
+var type_index: PackedInt32Array = []
+var positions: PackedVector2Array = []
+var hp: PackedFloat32Array = []
+
+var _def_lookup: Dictionary[StringName, int] = {}
+var _alive_by_id: Dictionary[StringName, int] = {}
+var _max_radius: float = 0.0
+var _hash: SpatialHash = SpatialHash.new()
+
+
+func count() -> int:
+	return positions.size()
+
+
+## Living enemies of the type with this id.
+func count_of(id: StringName) -> int:
+	return _alive_by_id.get(id, 0)
+
+
+func data_at(index: int) -> EnemyData:
+	return defs[type_index[index]]
+
+
+## Adds one enemy at full HP. Returns its row index.
+func spawn(data: EnemyData, pos: Vector2) -> int:
+	type_index.append(_def_index(data))
+	positions.append(pos)
+	hp.append(data.max_hp)
+	_alive_by_id[data.id] = count_of(data.id) + 1
+	return count() - 1
+
+
+## Removes a row by moving the last row into its place.
+func remove(index: int) -> void:
+	var id: StringName = data_at(index).id
+	_alive_by_id[id] = count_of(id) - 1
+	var last: int = count() - 1
+	type_index[index] = type_index[last]
+	positions[index] = positions[last]
+	hp[index] = hp[last]
+	type_index.resize(last)
+	positions.resize(last)
+	hp.resize(last)
+
+
+func clear() -> void:
+	type_index.clear()
+	positions.clear()
+	hp.clear()
+	_alive_by_id.clear()
+
+
+## Move step: each enemy runs its behavior toward target, then overlapping enemies push apart.
+func step(delta: float, target: Vector2) -> void:
+	for i: int in count():
+		positions[i] = EnemyBehaviors.move(data_at(i), positions[i], target, delta)
+	_separate(delta)
+
+
+func _separate(delta: float) -> void:
+	var n: int = count()
+	_hash.clear(n)
+	for i: int in n:
+		_hash.insert(i, positions[i])
+	var strength: float = minf(1.0, SEPARATION_RATE * delta) * 0.5  # each side takes half
+	var push: PackedVector2Array = []
+	push.resize(n)
+	for i: int in n:
+		var radius_i: float = data_at(i).radius
+		for j: int in _hash.query(positions[i], radius_i + _max_radius):
+			if j <= i:
+				continue
+			var offset: Vector2 = positions[i] - positions[j]
+			var min_dist: float = radius_i + data_at(j).radius
+			var dist: float = offset.length()
+			if dist >= min_dist:
+				continue
+			var dir: Vector2 = offset / dist if dist > COINCIDENT_EPSILON \
+				else Vector2.RIGHT.rotated(i * COINCIDENT_ANGLE_STEP)
+			var shove: Vector2 = dir * (min_dist - dist) * strength
+			push[i] += shove
+			push[j] -= shove
+	for i: int in n:
+		positions[i] += push[i]
+
+
+func _def_index(data: EnemyData) -> int:
+	if _def_lookup.has(data.id):
+		return _def_lookup[data.id]
+	defs.append(data)
+	_def_lookup[data.id] = defs.size() - 1
+	_max_radius = maxf(_max_radius, data.radius)
+	return defs.size() - 1
+
+
+func _draw() -> void:
+	for i: int in count():
+		var data: EnemyData = data_at(i)
+		draw_circle(positions[i], data.radius, data.color)

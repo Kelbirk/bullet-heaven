@@ -3,12 +3,16 @@
 [ext_resource type="Script" path="res://scripts/core/game.gd" id="1_sugp2"]
 [ext_resource type="Script" path="res://scripts/systems/arena_grid.gd" id="2_jyhfs"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_tbgi4"]
+[ext_resource type="Script" path="res://scripts/systems/enemy_manager.gd" id="4_enmgr"]
 
 [node name="Main" type="Node2D" unique_id=714588574]
 script = ExtResource("1_sugp2")
 
 [node name="ArenaGrid" type="Node2D" parent="." unique_id=891609324]
 script = ExtResource("2_jyhfs")
+
+[node name="EnemyManager" type="Node2D" parent="." unique_id=1203948571]
+script = ExtResource("4_enmgr")
 
 [node name="Player" parent="." unique_id=1731649429 instance=ExtResource("3_tbgi4")]
 

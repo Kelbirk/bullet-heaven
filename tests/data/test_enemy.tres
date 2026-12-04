@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/enemy_data.gd" id="1_e0d14"]
+
+[resource]
+script = ExtResource("1_e0d14")
+id = &"test_enemy"
+fantasy_name = "Test Enemy"
+real_name = "Test Enemy (real)"
+max_hp = 5.0
+speed = 80.0
+radius = 8.0
+color = Color(1, 0, 1, 1)
+real_color = Color(0.5, 0.5, 0.5, 1)
