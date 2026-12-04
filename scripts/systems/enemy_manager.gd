@@ -2,7 +2,8 @@ class_name EnemyManager
 extends Node2D
 ## Every living enemy as a row in parallel arrays, drawn in one _draw() (docs/design.md,
 ## "Core architecture"). Rows are removed by moving the last row into the gap, so row
-## indexes are only stable within one step.
+## indexes are only stable within one step. The spatial hash is rebuilt at the end of step(),
+## so collision queries made after it see the final positions.
 
 ## Fraction of an overlap resolved per second; light, so crowds stay soft-edged.
 const SEPARATION_RATE: float = 30.0
@@ -63,20 +64,40 @@ func clear() -> void:
 	positions.clear()
 	hp.clear()
 	_alive_by_id.clear()
+	_hash.clear(0)
 
 
 ## Move step: each enemy runs its behavior toward target, then overlapping enemies push apart.
 func step(delta: float, target: Vector2) -> void:
 	for i: int in count():
 		positions[i] = EnemyBehaviors.move(data_at(i), positions[i], target, delta)
+	_rebuild_hash()
 	_separate(delta)
+	_rebuild_hash()
 
 
-func _separate(delta: float) -> void:
+## Collide step: total contact_damage of every enemy overlapping the circle at pos.
+## Valid after step(), which leaves the hash matching the final positions.
+func touching_damage(pos: Vector2, radius: float) -> float:
+	var total: float = 0.0
+	for i: int in _hash.query(pos, radius + _max_radius):
+		var data: EnemyData = data_at(i)
+		var reach: float = radius + data.radius
+		if positions[i].distance_squared_to(pos) < reach * reach:
+			total += data.contact_damage
+	return total
+
+
+func _rebuild_hash() -> void:
 	var n: int = count()
 	_hash.clear(n)
 	for i: int in n:
 		_hash.insert(i, positions[i])
+
+
+## Pushes overlapping enemies apart. Expects the hash to hold the current positions.
+func _separate(delta: float) -> void:
+	var n: int = count()
 	var strength: float = minf(1.0, SEPARATION_RATE * delta) * 0.5  # each side takes half
 	var push: PackedVector2Array = []
 	push.resize(n)

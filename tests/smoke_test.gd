@@ -9,6 +9,8 @@ const MOVE_FRAMES: int = 60
 const MOVE_TOLERANCE: float = 0.5
 ## Long enough for the placeholder wave to reach its cap (40 at 1/s), with the player moving.
 const WAVE_FRAMES: int = 60 * 50
+## Invulnerability given for the wave check: longer than WAVE_FRAMES.
+const WAVE_INVULN_SECONDS: float = 1000.0
 
 
 func _initialize() -> void:
@@ -18,6 +20,7 @@ func _initialize() -> void:
 		await process_frame  # let _ready run before stepping
 		_check_boot(t, game)
 		_check_movement(t, game)
+		_check_contact(t, game)
 		_check_enemies(t, game)
 	_check_grid(t)
 	t.finish(self)
@@ -28,15 +31,19 @@ func _check_boot(t: TestUtils, game: Game) -> void:
 	t.check(game.camera != null, "main scene has a Camera2D")
 	t.check(game.grid != null, "main scene has an ArenaGrid")
 	t.check(game.player.position == Vector2.ZERO, "player starts at the origin")
-	var start_frame: int = game.frame
+	t.check(game.hud != null and game.results_panel != null, "main scene has a HUD and a ResultsPanel")
+	t.check(game.run_state != null and game.run_state.hp == RunState.BASE_MAX_HP,
+		"a run starts with a RunState at full HP")
+	var start_frame: int = game.run_state.frame
 	TestUtils.step_game(game, BOOT_FRAMES)
-	t.check(game.frame - start_frame == BOOT_FRAMES, "step() advances one frame per call")
-	t.check(game.run_time >= BOOT_FRAMES * TestUtils.STEP - 0.0001, "run_time advances with steps")
+	t.check(game.run_state.frame - start_frame == BOOT_FRAMES, "step() advances one frame per call")
+	t.check(game.run_state.run_time >= BOOT_FRAMES * TestUtils.STEP - 0.0001,
+		"run_time advances with steps")
 	t.check(game.player.position == Vector2.ZERO, "player stays still with no input")
 
 
 func _check_movement(t: TestUtils, game: Game) -> void:
-	var speed: float = Player.BASE_MOVE_SPEED
+	var speed: float = RunState.BASE_MOVE_SPEED
 	var start: Vector2 = game.player.position
 	TestUtils.hold([&"move_right"])
 	TestUtils.step_game(game, MOVE_FRAMES)
@@ -62,9 +69,21 @@ func _check_movement(t: TestUtils, game: Game) -> void:
 	t.check(game.grid.view_center == game.camera.position, "grid view follows the camera")
 
 
+func _check_contact(t: TestUtils, game: Game) -> void:
+	t.check(game.run_state.hp == game.run_state.max_hp, "no damage before any enemy touches")
+	var thug: EnemyData = ContentDB.enemy(Game.PLACEHOLDER_ENEMY_ID)
+	game.enemies.spawn(thug, game.player.position)
+	game.step(TestUtils.STEP)
+	t.check_near(game.run_state.hp, game.run_state.max_hp - thug.contact_damage, 0.001,
+		"the player takes contact damage when touched")
+	t.check(game.hud.health_bar.value == game.run_state.hp, "the health bar shows the new HP")
+
+
 func _check_enemies(t: TestUtils, game: Game) -> void:
 	t.check(game.enemies != null, "main scene has an EnemyManager")
 	t.check(game.enemies.count() > 0, "enemies exist once the first wave has started")
+	# Stay invulnerable so 50 s in a crowd tests the wave cap, not dying (damage_test.gd does that).
+	game.run_state.invuln_left = WAVE_INVULN_SECONDS
 	var peak: int = 0
 	TestUtils.hold([&"move_left"])
 	for i: int in WAVE_FRAMES:
@@ -73,11 +92,14 @@ func _check_enemies(t: TestUtils, game: Game) -> void:
 	TestUtils.release_all()
 	t.check(peak == Game.PLACEHOLDER_MAX_ALIVE,
 		"enemy count reaches the wave cap and never exceeds it (peak %d)" % peak)
-	var limit: float = Spawner.spawn_radius(game.get_viewport_rect().size) + Spawner.RECYCLE_MARGIN
+	# Recycling runs before the player moves, so allow one step of player movement past the ring.
+	var limit: float = Spawner.spawn_radius(game.get_viewport_rect().size) + Spawner.RECYCLE_MARGIN \
+		+ game.run_state.move_speed * TestUtils.STEP
 	var all_near: bool = true
 	for p: Vector2 in game.enemies.positions:
 		all_near = all_near and p.distance_to(game.player.position) <= limit
 	t.check(all_near, "enemies stay within the recycle ring while the player runs")
+	t.check(not game.run_state.ended, "the run is still going")
 
 
 func _check_grid(t: TestUtils) -> void:

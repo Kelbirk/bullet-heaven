@@ -2,10 +2,9 @@ class_name Player
 extends Node2D
 ## The protagonist: a code-drawn circle moved by the move_* input actions.
 ## No physics body; collision is distance checks on RADIUS (docs/design.md, "Scenes").
-## game.gd calls read_input() and move() from step(), in that order.
+## game.gd calls read_input() and move() from step(), in that order. Run data such as move
+## speed and invulnerability lives in RunState and is passed in.
 
-## Pixels per second at full stick or key input. Moves to RunState in M3.
-const BASE_MOVE_SPEED: float = 200.0
 ## Collision and draw radius in pixels.
 const RADIUS: float = 12.0
 const BODY_COLOR: Color = Color(0.35, 0.75, 1.0)
@@ -13,6 +12,10 @@ const FACING_COLOR: Color = Color(1.0, 1.0, 1.0)
 const FACING_LINE_WIDTH: float = 3.0
 ## Facing line length as a multiple of RADIUS.
 const FACING_LINE_SCALE: float = 1.6
+## Seconds per on/off phase of the blink while invulnerable.
+const BLINK_INTERVAL: float = 0.08
+## Opacity during the "off" phase of the blink.
+const BLINK_ALPHA: float = 0.25
 
 ## Current movement in pixels per second, set by read_input().
 var velocity: Vector2 = Vector2.ZERO
@@ -20,10 +23,18 @@ var velocity: Vector2 = Vector2.ZERO
 var facing: Vector2 = Vector2.RIGHT
 
 
-## Input step: reads the move actions and sets velocity. Diagonals are capped at full speed.
-func read_input() -> void:
+## Back to the start of a run: at the origin, still, facing right, fully visible.
+func reset() -> void:
+	position = Vector2.ZERO
+	velocity = Vector2.ZERO
+	facing = Vector2.RIGHT
+	modulate.a = 1.0
+
+
+## Input step: reads the move actions and sets velocity. Diagonals are capped at move_speed.
+func read_input(move_speed: float) -> void:
 	var direction: Vector2 = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
-	velocity = direction * BASE_MOVE_SPEED
+	velocity = direction * move_speed
 	if not direction.is_zero_approx():
 		facing = direction.normalized()
 
@@ -31,6 +42,12 @@ func read_input() -> void:
 ## Move step: advances the position by the current velocity.
 func move(delta: float) -> void:
 	position += velocity * delta
+
+
+## Blinks while invulnerable_left > 0, so the damage window is visible.
+func show_invulnerability(invulnerable_left: float) -> void:
+	var off_phase: bool = invulnerable_left > 0.0 and int(invulnerable_left / BLINK_INTERVAL) % 2 == 1
+	modulate.a = BLINK_ALPHA if off_phase else 1.0
 
 
 func _draw() -> void:

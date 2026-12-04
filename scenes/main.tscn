@@ -4,6 +4,8 @@
 [ext_resource type="Script" path="res://scripts/systems/arena_grid.gd" id="2_jyhfs"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_tbgi4"]
 [ext_resource type="Script" path="res://scripts/systems/enemy_manager.gd" id="4_enmgr"]
+[ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="5_tefeu"]
+[ext_resource type="Script" path="res://scripts/ui/results_panel.gd" id="6_o6xl0"]
 
 [node name="Main" type="Node2D" unique_id=714588574]
 script = ExtResource("1_sugp2")
@@ -17,3 +19,8 @@ script = ExtResource("4_enmgr")
 [node name="Player" parent="." unique_id=1731649429 instance=ExtResource("3_tbgi4")]
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=539024928]
+
+[node name="HUD" parent="." unique_id=1445702765 instance=ExtResource("5_tefeu")]
+
+[node name="ResultsPanel" type="CanvasLayer" parent="." unique_id=1577656641]
+script = ExtResource("6_o6xl0")
