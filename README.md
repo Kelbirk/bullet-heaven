@@ -1,0 +1,37 @@
+# Bullet Heaven
+
+A top-down survivor-style bullet heaven with a Korean isekai manhwa framing, built in Godot with typed GDScript.
+The full spec is [docs/design.md](docs/design.md); agent conventions are in [CLAUDE.md](CLAUDE.md).
+
+## Godot version
+
+Pinned to **Godot 4.7.2-stable** (also set in `.devcontainer/Dockerfile`).
+The Windows editor and the container's headless binary must be the same version, or `.tscn`/`.import` files churn.
+
+The repository root is the Godot project root (`res://`). In the dev container it is mounted at `/workspaces/bullet-heaven`.
+
+## Commands
+
+Run from the repository root.
+
+| What | Command |
+|---|---|
+| Import / validate | `godot --headless --path . --import` |
+| Smoke run (boots the main scene for 120 frames) | `godot --headless --path . --quit-after 120` |
+| All checks | `tests/run_all.sh` |
+| One test | `godot --headless --path . --script tests/smoke_test.gd` |
+
+`tests/run_all.sh` runs the import, the smoke run, every `tests/*_test.gd` and `tests/validate_data.gd` (once it exists). It fails if any command exits non-zero, times out (default 120 s, override with `TEST_TIMEOUT`), prints a script error or warning, or a test script never prints its `[PASS]` line.
+
+## Tests
+
+There is no test framework. Each test is a plain `extends SceneTree` script that uses `TestUtils` (`tests/test_utils.gd`) for checks and ends with `t.finish(self)`, which prints `[PASS]`/`[FAIL]` and quits with 0 or 1. Tests drive the game by calling `Game.step(delta)` directly with a fixed 1/60 s step, so runs are repeatable.
+
+Verified for 4.7.2: autoloads are loaded under `--script` and are already in the tree inside `_initialize()`.
+
+## Project settings
+
+- Viewport 1280×720, `canvas_items` stretch.
+- Untyped declarations are errors (`debug/gdscript/warnings/untyped_declaration = Error`).
+- Input actions: `move_left`, `move_right`, `move_up`, `move_down` (WASD, arrow keys, left stick, d-pad) and `pause` (Esc, gamepad Start).
+- Main scene is `scenes/main.tscn` until the hub exists (milestone M7), then `scenes/hub.tscn`.

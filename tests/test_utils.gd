@@ -1,0 +1,62 @@
+class_name TestUtils
+extends RefCounted
+## Shared helpers for headless tests. Each test is an `extends SceneTree` script:
+##   var t := TestUtils.new("smoke")
+##   t.check(cond, "what should be true")
+##   t.finish(self)   # prints a summary and quits with 0 (pass) or 1 (fail)
+
+## Fixed simulation step used by every test (matches physics_ticks_per_second = 60).
+const STEP: float = 1.0 / 60.0
+const MAIN_SCENE: String = "res://scenes/main.tscn"
+
+var test_name: String
+var checks: int = 0
+var failures: PackedStringArray = []
+
+
+func _init(name: String) -> void:
+	test_name = name
+
+
+## Records one assertion. Failures are collected so one run reports all of them.
+func check(condition: bool, message: String) -> void:
+	checks += 1
+	if not condition:
+		failures.append(message)
+		printerr("[FAIL] %s: %s" % [test_name, message])
+
+
+## Approximate float comparison for simulation values.
+func check_near(actual: float, expected: float, tolerance: float, message: String) -> void:
+	check(absf(actual - expected) <= tolerance,
+		"%s (expected %s, got %s)" % [message, expected, actual])
+
+
+## Loads and adds main.tscn to the tree. Returns null (and records a failure) if it cannot load.
+func load_game(tree: SceneTree) -> Game:
+	var packed: PackedScene = load(MAIN_SCENE) as PackedScene
+	check(packed != null, "main.tscn loads")
+	if packed == null:
+		return null
+	var game: Game = packed.instantiate() as Game
+	check(game != null, "main.tscn root has game.gd")
+	if game == null:
+		return null
+	tree.root.add_child(game)
+	return game
+
+
+## Steps the simulation directly, independent of real frame timing.
+static func step_game(game: Game, frames: int) -> void:
+	for i: int in frames:
+		game.step(STEP)
+
+
+## Prints a summary and exits the process: 0 if every check passed, 1 otherwise.
+func finish(tree: SceneTree) -> void:
+	if failures.is_empty():
+		print("[PASS] %s: %d checks" % [test_name, checks])
+		tree.quit(0)
+	else:
+		printerr("[FAIL] %s: %d of %d checks failed" % [test_name, failures.size(), checks])
+		tree.quit(1)

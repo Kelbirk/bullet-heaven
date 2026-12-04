@@ -12,7 +12,9 @@ The spec is `docs/design.md`: read it at the start of every session.
 - Smoke run: `godot --headless --path . --quit-after 120`
 - Tests: `tests/run_all.sh` (import, every test script and the data validation; exits non-zero on any failure).
   A single test: `godot --headless --path . --script tests/<name>.gd`
-- No test framework: tests are plain `extends SceneTree` scripts that `quit(1)` on failure.
+- No test framework: tests are plain `extends SceneTree` scripts using `TestUtils` (`tests/test_utils.gd`) and ending with `t.finish(self)`, which prints `[PASS]` and quits 0, or quits 1.
+- `run_all.sh` fails on a non-zero exit, a timeout (a script error leaves Godot hanging), any `SCRIPT ERROR`/`ERROR:`/`WARNING:` line, or a missing `[PASS]`.
+- Change project settings through `ProjectSettings` from a one-off script, not by hand.
 
 ## Conventions
 - Typed GDScript everywhere (`var hp: int = 10`, `func f() -> void:`); untyped declarations are errors in `project.godot`.
