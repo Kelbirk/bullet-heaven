@@ -1,0 +1,13 @@
+{
+	"level_up": { "text": "[Level Up] Lv.{level}", "closes_on": "level_picked" },
+	"boss_spawn": "[Warning] Gate boss detected",
+	"gate_cleared": "[Gate Cleared]",
+	"defeat": "[Defeat] Stat points +{points}",
+	"stat_up": "[Stat Up] {stat} {value}",
+	"status_title": "[Status Window]",
+	"upgrade_title": "[Level Up] Choose an upgrade",
+	"results_defeat": "[Defeat]",
+	"enter_gate": "Enter Gate",
+	"dismiss_hint": "({key})",
+	"more_waiting": "+{count} more"
+}

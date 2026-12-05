@@ -5,8 +5,9 @@ extends PanelContainer
 ## redraws on its changed signal, and spends through Meta.state.spend_point(). Builds its own
 ## controls.
 
-## Placeholder text until System message templates move to data/story/system_messages.json (M8).
-const TITLE_TEXT: String = "[Placeholder] [Status Window]"
+## Emitted after a + button spends a point, with the stat and its new value.
+signal stat_spent(stat: StringName, value: int)
+
 const RANK_FORMAT: String = "Rank: %s"
 const POINTS_FORMAT: String = "Unspent stat points: %d"
 const VALUE_FORMAT: String = "%d / %d"
@@ -60,6 +61,14 @@ func refresh() -> void:
 			_add_label(skills_list, SKILL_FORMAT % [Meta.state.display_name(weapon), weapon.skill_rank])
 
 
+## Spends a point on a stat through MetaState (a + button). Emits stat_spent if it was spent.
+func spend(stat: StringName) -> bool:
+	if not Meta.state.spend_point(stat):
+		return false
+	stat_spent.emit(stat, Meta.state.stat(stat))
+	return true
+
+
 ## The first + button that can spend a point, or null if none can.
 func first_enabled_button() -> Button:
 	for stat: StringName in StatCalc.PERMANENT_STATS:
@@ -93,7 +102,7 @@ func _build() -> void:
 	var rows: VBoxContainer = VBoxContainer.new()
 	rows.add_theme_constant_override(&"separation", SEPARATION)
 	add_child(rows)
-	_add_label(rows, TITLE_TEXT)
+	_add_label(rows, SystemMessages.text(&"status_title"))
 	rank_label = _add_label(rows, "")
 	points_label = _add_label(rows, "")
 	var grid: GridContainer = GridContainer.new()
@@ -107,7 +116,7 @@ func _build() -> void:
 		effect_labels[stat].custom_minimum_size.x = EFFECT_MIN_WIDTH
 		var plus: Button = Button.new()
 		plus.text = PLUS_TEXT
-		plus.pressed.connect(Meta.state.spend_point.bind(stat))
+		plus.pressed.connect(spend.bind(stat))
 		grid.add_child(plus)
 		plus_buttons[stat] = plus
 	_add_label(rows, SKILLS_TITLE)

@@ -289,7 +289,7 @@ Story (data/story/chapter_01.json and characters.json)
 Flags are set per scene, when that scene finishes. Scene ids are unique across all chapter files, and the gate fields intro_chapter, outro_chapter and loss_chapter hold scene ids.
 Each entry in characters.json has an id, a display_name, and a placeholder portrait color.
 data/story/story_config.json holds { "start_scene": "prologue" }, so no scene id is hard-coded.
-data/story/system_messages.json maps message ids to templates, e.g. { "level_up": "[Level Up] Lv.{level}", "boss_spawn": "[Warning] Gate boss detected", "gate_cleared": "[Gate Cleared]" }.
+data/story/system_messages.json maps message ids to templates, e.g. { "level_up": { "text": "[Level Up] Lv.{level}", "closes_on": "level_picked" }, "boss_spawn": "[Warning] Gate boss detected", "gate_cleared": "[Gate Cleared]" }. A plain string closes on the dismiss action; an object's closes_on is "dismiss" (the default) or "level_picked".
 Rules for data
 • Weapons, enemies, upgrades, and gates are looked up by id once at startup into dictionaries, never by path at runtime.
 • Upgrades change a stat by name. The weapon system reads effective stats as base value plus permanent stat bonuses plus applied upgrades, so there is no per-weapon upgrade code.
@@ -317,7 +317,7 @@ Defaults to tune
 • The upgrade menu offers 3 distinct upgrades, picked by weight from those not at max_stacks.
 • A gate's waves run for its duration, then the boss spawns. Waves stop when the boss spawns; enemies already alive stay, and the timer keeps counting. The run ends when the boss dies (a clear), the player dies (a fail), or the player leaves from the pause menu (a fail that awards nothing). A scripted_loss gate is different: its champions cannot be killed, and it always ends in defeat, at death or when the timer runs out, followed by its loss_chapter.
 • Every run ends on a results panel with time, kills, and rewards. A first clear awards the gate's stat points, its skill unlock, and its outro scene. A repeat clear awards 1 stat point. A fail by death awards 1 stat point, so a bad run still moves the character forward. Leaving awards 0, so quitting cannot be used to farm points.
-• Level-ups, boss spawns, and results post short System messages to a corner queue. They never pause play. Only the upgrade menu and the pause menu pause the tree. The message panel, menus and results panel use PROCESS_MODE_ALWAYS so they keep working while paused.
+• Level-ups, boss spawns, and results post short System messages to a corner queue (at most 4 on screen, the rest wait in order). They never pause play and never time out. Status updates (stat changes, boss warnings, results, later quests) stay until the player dismisses the oldest with the dismiss_message action (F, gamepad Y), which also works while the tree is paused. Level-up messages ignore that action and close when that level's upgrade is picked (or its fallback heal applies). Only the upgrade menu and the pause menu pause the tree. The message panel, menus and results panel use PROCESS_MODE_ALWAYS so they keep working while paused.
 • Damage numbers are another array of rows (position, value, age) drawn in one batch, like enemies.
 • Before the reveal, the filter can glitch at low HP and in late Act 2 gates: a System message and a brief (about 0.15 s) swap to the real name and color, driven by data and not by per-gate code.
 • All run state (health, XP, level, owned weapons, applied upgrades, timer, permanent stats) lives in one RunState object. A restart creates a fresh one, so nothing leaks between runs.
@@ -396,7 +396,7 @@ Build in seven vertical slices, in this order. Each slice is committed, playtest
     M6 Upgrade menu: UpgradeData, weighted picks, pause, effective stats. Test: injected XP opens the menu, the pick changes the named stat, max_stacks holds.
 4.  System and hub. The status window, permanent stat points, the save file, and System messages. Done when stat points spent in the hub survive a restart and change the next run's stats.
     M7 Save and hub: MetaState, SaveSystem, status window, stat spending, stats copied into RunState. Test: save round-trip; spent points change the next run.
-    M8 System messages: corner queue fed from system_messages.json. Test: posting never pauses; order and timeouts are right.
+    M8 System messages: corner queue fed from system_messages.json, dismissed by button. Test: posting never pauses; order and dismissal are right.
 5.  Gate and story. The dialogue runner, GateData, the gate boss, and the prologue and Chapter 1 scenes. Done when a new game plays the prologue, clears the first bandit-camp gate, shows the outro scene, and the story validation passes.
     M9 Gates and boss: GateData/WaveData, gate select, boss spawn, clear/fail/leave, results panel, rewards. Test: the test gate clear saves points and the cleared gate; fail gives 1, leave gives 0.
     M10 Dialogue and story: dialogue.tscn, characters.json, prologue and Chapter 1 scenes, flags. Test (story_test.gd): new game → prologue → gate → outro, flags saved.

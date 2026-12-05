@@ -7,8 +7,6 @@ extends CanvasLayer
 ## Emitted with the id of the chosen upgrade; game.gd applies it.
 signal picked(id: StringName)
 
-## Placeholder text until System message templates move to data/story/system_messages.json (M8).
-const TITLE_TEXT: String = "[Placeholder] [Level Up] Choose an upgrade"
 const CARD_FORMAT: String = "%s\n\n%s\n\n%d / %d"
 const CARD_MIN_SIZE: Vector2 = Vector2(220.0, 160.0)
 const CARD_SEPARATION: int = 24
@@ -62,7 +60,7 @@ func _build() -> void:
 	rows.add_theme_constant_override(&"separation", CARD_SEPARATION)
 	center.add_child(rows)
 	title_label = Label.new()
-	title_label.text = TITLE_TEXT
+	title_label.text = SystemMessages.text(&"upgrade_title")
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rows.add_child(title_label)
 	card_row = HBoxContainer.new()

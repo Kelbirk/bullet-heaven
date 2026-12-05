@@ -1,6 +1,7 @@
 extends SceneTree
 ## Data validation (docs/design.md, "Testing"): covers data/ and tests/data/.
-## Grows as content types arrive; M2 checks enemies, M4 weapons, M6 upgrades, M7 the save.
+## Grows as content types arrive; M2 checks enemies, M4 weapons, M6 upgrades, M7 the save,
+## M8 the System message templates.
 ## Run: godot --headless --path . --script tests/validate_data.gd
 
 const ENEMY_DIRS: PackedStringArray = ["res://data/enemies/", "res://tests/data/"]
@@ -36,7 +37,28 @@ func _initialize() -> void:
 				_check_upgrade(t, upgrade, path, upgrade_ids, weapon_ids)
 	t.check(not upgrade_ids.is_empty(), "there is at least one upgrade")
 	_check_default_save(t, weapon_ids)
+	_check_messages(t)
 	t.finish(self)
+
+
+## Every id the code uses has a non-empty template, every close rule is known, and every
+## pop-up uses the bracketed style.
+func _check_messages(t: TestUtils) -> void:
+	var path: String = SystemMessages.MESSAGES_PATH
+	var raw: Dictionary = SystemMessages.read_file(path)
+	t.check(not raw.is_empty(), "%s parses and has templates" % path)
+	for key: Variant in raw:
+		t.check(SystemMessages.entry_rule(raw[key]) in SystemMessages.CLOSE_RULES,
+			"%s: %s has a known closes_on" % [path, key])
+	for id: StringName in SystemMessages.REQUIRED_IDS:
+		t.check(not SystemMessages.entry_text(raw.get(String(id), "")).is_empty(),
+			"%s has a template for %s" % [path, id])
+	for id: StringName in SystemMessages.POPUP_IDS:
+		t.check(id in SystemMessages.REQUIRED_IDS, "pop-up %s is a required id" % id)
+		t.check(SystemMessages.entry_text(raw.get(String(id), "")).begins_with("["),
+			"%s: pop-up %s starts with [" % [path, id])
+	t.check(SystemMessages.entry_rule(raw.get("level_up", "")) == SystemMessages.CLOSE_LEVEL_PICKED,
+		"%s: level_up closes on level_picked" % path)
 
 
 func _check_default_save(t: TestUtils, weapon_ids: Dictionary[StringName, String]) -> void:

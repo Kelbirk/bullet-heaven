@@ -7,8 +7,6 @@ extends CanvasLayer
 signal restart_requested
 signal hub_requested
 
-## Placeholder text until System message templates move to data/story/system_messages.json (M8).
-const DEFEAT_TITLE: String = "[Placeholder] [Defeat]"
 const TIME_FORMAT: String = "Time survived: %d:%02d"
 const KILLS_FORMAT: String = "Kills: %d"
 const REWARD_FORMAT: String = "Stat points: +%d"
@@ -34,7 +32,7 @@ func _ready() -> void:
 
 ## Shows the panel for a run that just ended and focuses Restart (Enter, Space or gamepad A).
 func show_result(state: RunState) -> void:
-	title_label.text = DEFEAT_TITLE
+	title_label.text = SystemMessages.text(&"results_defeat")
 	var minutes: int = floori(state.run_time / SECONDS_PER_MINUTE)
 	var seconds: int = floori(state.run_time) % SECONDS_PER_MINUTE
 	time_label.text = TIME_FORMAT % [minutes, seconds]

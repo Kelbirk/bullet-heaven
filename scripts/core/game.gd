@@ -10,7 +10,8 @@ signal health_changed(hp: float, max_hp: float)
 signal run_ended(state: RunState)
 ## Emitted on every XP change and at run start, for the HUD.
 signal xp_changed(xp: float, needed: int, level: int)
-## Emitted once per level gained, with the level reached (System messages hook in at M8).
+## Emitted once per level gained, with the level reached; each posts a level_up System message,
+## closed when that level's upgrade is picked (or its fallback heal applied).
 signal leveled_up(level: int)
 
 ## Placeholder wave schedule until gates arrive in M9 (then it comes from GateData.waves).
@@ -43,6 +44,7 @@ var offered: Array[UpgradeData] = []
 @onready var hud: Hud = $HUD
 @onready var results_panel: ResultsPanel = $ResultsPanel
 @onready var upgrade_menu: UpgradeMenu = $UpgradeMenu
+@onready var messages: MessagePanel = $MessagePanel
 
 
 func _ready() -> void:
@@ -53,6 +55,7 @@ func _ready() -> void:
 	results_panel.restart_requested.connect(start_run)
 	results_panel.hub_requested.connect(Meta.state.go_to_hub)
 	upgrade_menu.picked.connect(choose_upgrade)
+	leveled_up.connect(_post_level_up)
 	schedule = placeholder_waves()
 	start_run()
 
@@ -72,6 +75,7 @@ func start_run() -> void:
 	player.reset()
 	camera.position = player.position
 	results_panel.hide()
+	messages.clear()
 	_close_upgrade_menu()
 	health_changed.emit(run_state.hp, run_state.max_hp)
 	_emit_xp()
@@ -149,6 +153,7 @@ func choose_upgrade(id: StringName) -> void:
 		if upgrade.id == id:
 			UpgradeManager.apply(run_state, upgrade)
 			run_state.pending_level_ups -= 1
+			messages.close(SystemMessages.CLOSE_LEVEL_PICKED)
 			health_changed.emit(run_state.hp, run_state.max_hp)
 			_offer_upgrades()
 			return
@@ -166,6 +171,7 @@ func _offer_upgrades() -> void:
 			upgrade_menu.open(offered, run_state.upgrade_stacks)
 			return
 		run_state.pending_level_ups -= 1
+		messages.close(SystemMessages.CLOSE_LEVEL_PICKED)
 		UpgradeManager.apply_fallback(run_state)
 		health_changed.emit(run_state.hp, run_state.max_hp)
 	if choosing_upgrade:
@@ -190,8 +196,13 @@ func _end_run(result: StringName) -> void:
 	run_state.invuln_left = 0.0
 	if result == RESULT_DEATH:
 		run_state.reward_points = DEATH_REWARD_POINTS
+		messages.post(&"defeat", { "points": run_state.reward_points })
 	Meta.state.award_points(run_state.reward_points)
 	run_ended.emit(run_state)
+
+
+func _post_level_up(level: int) -> void:
+	messages.post(&"level_up", { "level": level })
 
 
 func _render() -> void:
