@@ -102,8 +102,13 @@ func _check_window(t: TestUtils, game: Game, data: EnemyData) -> void:
 	t.check(even, "hits are exactly one window apart (frames %s)" % [hit_frames])
 	t.check(right_amount, "each hit takes the enemy's contact_damage")
 	t.check(health_events.size() == hit_frames.size(), "health_changed fires once per hit")
-	t.check(game.hud.health_bar.value == game.run_state.hp
-		and game.hud.health_bar.max_value == game.run_state.max_hp, "the health bar follows HP")
+	var bar: HealthBar = game.player.health_bar
+	t.check(bar.hp == game.run_state.hp and bar.max_hp == game.run_state.max_hp,
+		"the health bar follows HP")
+	t.check_near(bar.fraction(), game.run_state.hp / game.run_state.max_hp, 0.0001,
+		"the bar fills by the share of HP left")
+	t.check(bar.width == Player.RADIUS * 2.0, "the health bar is as wide as the player")
+	t.check(bar.position.y > Player.RADIUS, "the health bar sits under the player")
 
 
 func _check_crowd(t: TestUtils, game: Game, data: EnemyData) -> void:
@@ -118,7 +123,9 @@ func _check_crowd(t: TestUtils, game: Game, data: EnemyData) -> void:
 	var min_alpha: float = 1.0
 	for f: int in WINDOW_FRAMES - 1:
 		game.step(TestUtils.STEP)
-		min_alpha = minf(min_alpha, game.player.modulate.a)
+		min_alpha = minf(min_alpha, game.player.self_modulate.a)
+		t.check(game.player.health_bar.modulate.a == 1.0 and game.player.modulate.a == 1.0,
+			"the health bar does not blink")
 	t.check(min_alpha < 1.0, "the player blinks while invulnerable")
 	t.check_near(game.run_state.max_hp - game.run_state.hp, per_hit, 0.001,
 		"a crowd still hits only once per window")
@@ -169,7 +176,7 @@ func _check_restart(t: TestUtils, game: Game) -> void:
 		"restart puts the player and camera at the origin")
 	t.check(not game.results_panel.visible, "restart hides the results panel")
 	t.check(health_events.size() == 1 and health_events[0] == RunState.BASE_MAX_HP
-		and game.hud.health_bar.value == state.hp, "restart refills the health bar")
-	t.check(game.player.modulate.a == 1.0, "restart leaves the player fully visible")
+		and game.player.health_bar.hp == state.hp, "restart refills the health bar")
+	t.check(game.player.self_modulate.a == 1.0, "restart leaves the player fully visible")
 	TestUtils.step_game(game, 1)
 	t.check(state.frame == 1, "the new run steps")

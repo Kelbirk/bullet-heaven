@@ -1,6 +1,10 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/entities/player.gd" id="1_3vyb7"]
+[ext_resource type="Script" path="res://scripts/entities/health_bar.gd" id="2_hpbar"]
 
 [node name="Player" type="Node2D" unique_id=1731649429]
 script = ExtResource("1_3vyb7")
+
+[node name="HealthBar" type="Node2D" parent="." unique_id=1984417530]
+script = ExtResource("2_hpbar")

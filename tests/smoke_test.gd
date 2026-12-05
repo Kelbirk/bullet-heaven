@@ -76,7 +76,7 @@ func _check_contact(t: TestUtils, game: Game) -> void:
 	game.step(TestUtils.STEP)
 	t.check_near(game.run_state.hp, game.run_state.max_hp - thug.contact_damage, 0.001,
 		"the player takes contact damage when touched")
-	t.check(game.hud.health_bar.value == game.run_state.hp, "the health bar shows the new HP")
+	t.check(game.player.health_bar.hp == game.run_state.hp, "the health bar shows the new HP")
 
 
 func _check_enemies(t: TestUtils, game: Game) -> void:

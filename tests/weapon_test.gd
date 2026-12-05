@@ -222,3 +222,8 @@ func _check_kill_run(t: TestUtils, game: Game) -> void:
 	t.check(game.run_state.kills >= MIN_KILLS,
 		"a %d s scripted run kills at least %d enemies (%d)" % [RUN_SECONDS, MIN_KILLS, game.run_state.kills])
 	t.check(not game.run_state.ended, "the player survives the scripted run")
+	# The player stands still, so most gems lie beyond the pickup radius; none may be lost.
+	var xp_each: int = ContentDB.enemy(TEST_ENEMY_ID).xp_value
+	print("weapon: scripted run left %d gems, XP %s" % [game.gems.count(), game.run_state.xp])
+	t.check(game.gems.total_value() + roundi(game.run_state.xp) == game.run_state.kills * xp_each,
+		"every kill in the scripted run drops its XP as a gem")

@@ -22,6 +22,9 @@ var positions: PackedVector2Array = []
 var hp: PackedFloat32Array = []
 ## Stable id per enemy, never reused within a run.
 var uids: PackedInt32Array = []
+## Where each enemy removed by the last remove_dead() died, and the xp_value it drops.
+var death_positions: PackedVector2Array = []
+var death_xp: PackedInt32Array = []
 
 var _def_lookup: Dictionary[StringName, int] = {}
 var _alive_by_id: Dictionary[StringName, int] = {}
@@ -77,6 +80,8 @@ func clear() -> void:
 	positions.clear()
 	hp.clear()
 	uids.clear()
+	death_positions.clear()
+	death_xp.clear()
 	_alive_by_id.clear()
 	_hash.clear(0)
 	_hash_stale = false
@@ -100,15 +105,18 @@ func damage(index: int, amount: float) -> void:
 	hp[index] -= amount
 
 
-## Resolve step: removes every enemy at 0 HP. Returns how many died.
+## Resolve step: removes every enemy at 0 HP and records where each died in death_positions
+## and death_xp. Returns how many died.
 func remove_dead() -> int:
-	var dead: int = 0
+	death_positions.clear()
+	death_xp.clear()
 	# Highest index first: the row moved into each gap is then always a living one.
 	for i: int in range(count() - 1, -1, -1):
 		if not is_alive(i):
+			death_positions.append(positions[i])
+			death_xp.append(data_at(i).xp_value)
 			remove(i)
-			dead += 1
-	return dead
+	return death_positions.size()
 
 
 ## Rows that may overlap a circle of the given radius at pos (hash cells, no distance check).

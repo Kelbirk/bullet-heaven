@@ -15,6 +15,13 @@ const SPAWN_SEED: int = 1
 const START_WEAPON_ID: StringName = &"magic_bolt"
 ## Remaining invulnerability below this counts as none, so float drift cannot add a frame.
 const TIME_EPSILON: float = 0.0001
+## In-run level at the start of every run.
+const START_LEVEL: int = 1
+## XP needed for the next level is XP_BASE + XP_PER_LEVEL × level (docs/design.md, "Defaults to tune").
+const XP_BASE: int = 5
+const XP_PER_LEVEL: int = 4
+## Distance in pixels at which XP gems start flying to the player (Perception arrives in M7).
+const BASE_PICKUP_RADIUS: float = 80.0
 
 ## Seconds since the run started.
 var run_time: float = 0.0
@@ -30,6 +37,15 @@ var invuln_left: float = 0.0
 var weapons: Array[StringName] = []
 ## Seconds until each owned weapon fires next; parallel to weapons.
 var weapon_cooldowns: PackedFloat32Array = []
+## In-run level; resets every run.
+var level: int = START_LEVEL
+## XP toward the next level. A float, because xp_gain may scale gem values.
+var xp: float = 0.0
+## Multiplier on every XP pickup (Intellect and upgrades raise it later).
+var xp_gain: float = 1.0
+var pickup_radius: float = BASE_PICKUP_RADIUS
+## Levels gained but not yet spent on an upgrade card (the menu arrives in M6).
+var pending_level_ups: int = 0
 ## Enemies killed this run.
 var kills: int = 0
 ## Set when the run is over; game.gd stops stepping the simulation.
@@ -64,6 +80,26 @@ func take_damage(amount: float) -> bool:
 	hp = maxf(0.0, hp - amount)
 	invuln_left = INVULN_TIME
 	return true
+
+
+## XP needed to go from the current level to the next.
+func xp_to_next() -> int:
+	return XP_BASE + XP_PER_LEVEL * level
+
+
+## Adds picked-up XP, scaled by xp_gain. Overflow carries into the next level, so one large
+## pickup can gain several levels. Returns how many levels were gained.
+func add_xp(amount: float) -> int:
+	if ended or amount <= 0.0:
+		return 0
+	xp += amount * xp_gain
+	var gained: int = 0
+	while xp >= xp_to_next():
+		xp -= xp_to_next()
+		level += 1
+		gained += 1
+	pending_level_ups += gained
+	return gained
 
 
 ## Counts down the invulnerability window.

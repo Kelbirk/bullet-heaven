@@ -137,9 +137,9 @@ Purpose
 main.tscn
 Gate run root: camera, managers, HUD, upgrade menu, System messages, pause menu, results panel. Pause menu, results panel and message panel are plain nodes in this scene with their own scripts, not separate scenes.
 player.tscn
-Player node (a Node2D with a radius; no physics body, since collision is distance checks), weapon holder
+Player node (a Node2D with a radius; no physics body, since collision is distance checks), weapon holder, health bar under the character
 hud.tscn
-Health bar, XP bar, timer, level label
+XP bar, timer, level label
 upgrade_menu.tscn
 Three-card upgrade choice, shown while the tree is paused
 hub.tscn
@@ -165,7 +165,7 @@ res://  (the repository root)
                     story_manager.gd, system_messages.gd,
                     spatial_hash.gd, content_db.gd (id lookup at startup),
                     stat_calc.gd (effective-stat formulas), enemy_behaviors.gd
-    entities/       player.gd
+    entities/       player.gd, health_bar.gd
     core/           game.gd, run_state.gd, meta_state.gd, save_system.gd
     ui/             hud.gd, upgrade_menu.gd, status_window.gd, hub.gd, dialogue.gd,
                     pause_menu.gd, results_panel.gd, message_panel.gd
@@ -311,7 +311,9 @@ Each frame runs the same fixed sequence, owned by game.gd, so systems never depe
 8.  Level-up: when XP reaches the threshold, pause the tree and open the upgrade menu. If several levels are gained at once, the menu opens once per pending level, one after another.
 9.  Render: managers draw all entities with batched rendering (see Core architecture).
 Defaults to tune
-• XP needed for the next in-run level is 5 + 4 × level. In-run levels reset every run, while permanent stats do not.
+• XP needed for the next in-run level is 5 + 4 × level. Runs start at Lv.1, so the first level-up costs 9 XP. In-run levels reset every run, while permanent stats do not.
+• A gem that comes within the pickup radius (base 80 px) is magnetized and flies to the player from then on, faster than the player moves, even if the player walks away.
+• HUD layout: run timer (mm:ss) top center, XP bar along the bottom in the center third with the level label to its left. The health bar is not in the HUD: it is a thin bar drawn just under the player, as wide as the character, and it does not blink with the player's invulnerability.
 • The upgrade menu offers 3 distinct upgrades, picked by weight from those not at max_stacks.
 • A gate's waves run for its duration, then the boss spawns. Waves stop when the boss spawns; enemies already alive stay, and the timer keeps counting. The run ends when the boss dies (a clear), the player dies (a fail), or the player leaves from the pause menu (a fail that awards nothing). A scripted_loss gate is different: its champions cannot be killed, and it always ends in defeat, at death or when the timer runs out, followed by its loss_chapter.
 • Every run ends on a results panel with time, kills, and rewards. A first clear awards the gate's stat points, its skill unlock, and its outro scene. A repeat clear awards 1 stat point. A fail by death awards 1 stat point, so a bad run still moves the character forward. Leaving awards 0, so quitting cannot be used to farm points.

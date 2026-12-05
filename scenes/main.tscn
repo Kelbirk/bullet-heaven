@@ -7,12 +7,16 @@
 [ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="5_tefeu"]
 [ext_resource type="Script" path="res://scripts/ui/results_panel.gd" id="6_o6xl0"]
 [ext_resource type="Script" path="res://scripts/systems/projectile_manager.gd" id="7_prjmg"]
+[ext_resource type="Script" path="res://scripts/systems/xp_manager.gd" id="8_xpmgr"]
 
 [node name="Main" type="Node2D" unique_id=714588574]
 script = ExtResource("1_sugp2")
 
 [node name="ArenaGrid" type="Node2D" parent="." unique_id=891609324]
 script = ExtResource("2_jyhfs")
+
+[node name="XpManager" type="Node2D" parent="." unique_id=1648823091]
+script = ExtResource("8_xpmgr")
 
 [node name="EnemyManager" type="Node2D" parent="." unique_id=1203948571]
 script = ExtResource("4_enmgr")

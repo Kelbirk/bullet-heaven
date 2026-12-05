@@ -4,10 +4,14 @@ extends Node2D
 ## Tests call step() directly with a fixed delta instead of waiting on _physics_process.
 ## All run data lives in run_state; start_run() replaces it, so a restart starts clean.
 
-## Emitted on every HP change and at run start, for the HUD.
+## Emitted on every HP change and at run start, for the player's health bar.
 signal health_changed(hp: float, max_hp: float)
 ## Emitted once when a run ends; state.result says why (e.g. &"death").
 signal run_ended(state: RunState)
+## Emitted on every XP change and at run start, for the HUD.
+signal xp_changed(xp: float, needed: int, level: int)
+## Emitted once per level gained, with the level reached (the upgrade menu hooks in at M6).
+signal leveled_up(level: int)
 
 ## Placeholder wave schedule until gates arrive in M9 (then it comes from GateData.waves).
 const PLACEHOLDER_ENEMY_ID: StringName = &"bandit_thug"
@@ -24,6 +28,7 @@ var spawner: Spawner
 var weapons: WeaponSystem = WeaponSystem.new()
 
 @onready var grid: ArenaGrid = $ArenaGrid
+@onready var gems: XpManager = $XpManager
 @onready var enemies: EnemyManager = $EnemyManager
 @onready var projectiles: ProjectileManager = $ProjectileManager
 @onready var player: Player = $Player
@@ -34,7 +39,8 @@ var weapons: WeaponSystem = WeaponSystem.new()
 
 func _ready() -> void:
 	ContentDB.ensure_loaded()
-	health_changed.connect(hud.set_health)
+	health_changed.connect(player.set_health)
+	xp_changed.connect(hud.set_xp)
 	run_ended.connect(results_panel.show_result)
 	results_panel.restart_requested.connect(start_run)
 	schedule = placeholder_waves()
@@ -45,17 +51,19 @@ func _physics_process(delta: float) -> void:
 	step(delta)
 
 
-## Starts a run from scratch: a fresh RunState, no enemies or projectiles, the player back
-## at the origin.
+## Starts a run from scratch: a fresh RunState, no enemies, projectiles or gems, the player
+## back at the origin.
 func start_run() -> void:
 	run_state = RunState.new()
 	spawner = Spawner.new(schedule, run_state.spawn_seed)
 	enemies.clear()
 	projectiles.clear()
+	gems.clear()
 	player.reset()
 	camera.position = player.position
 	results_panel.hide()
 	health_changed.emit(run_state.hp, run_state.max_hp)
+	_emit_xp()
 	_render()
 
 
@@ -82,7 +90,10 @@ func step(delta: float) -> void:
 	var contact: float = enemies.touching_damage(player.position, Player.RADIUS)
 	# 6. Resolve (kills first, so a run that ends this step reports them)
 	run_state.kills += enemies.remove_dead()
+	_drop_gems()
 	_resolve_contact(delta, contact)
+	# 7. Collect and 8. Level-up
+	_collect(delta)
 	# 9. Render
 	_render()
 
@@ -96,6 +107,29 @@ func _resolve_contact(delta: float, contact: float) -> void:
 		_end_run(RESULT_DEATH)
 
 
+func _drop_gems() -> void:
+	for i: int in enemies.death_positions.size():
+		gems.drop(enemies.death_positions[i], enemies.death_xp[i])
+
+
+## Collect step: gems fly to the player and their XP is added. Level-up step: one leveled_up
+## per level gained. Skipped once the run has ended, so a dying player gains nothing.
+func _collect(delta: float) -> void:
+	if run_state.ended:
+		return
+	var picked: int = gems.collect(delta, player.position, run_state.pickup_radius)
+	if picked == 0:
+		return
+	var gained: int = run_state.add_xp(picked)
+	_emit_xp()
+	for i: int in gained:
+		leveled_up.emit(run_state.level - gained + 1 + i)
+
+
+func _emit_xp() -> void:
+	xp_changed.emit(run_state.xp, run_state.xp_to_next(), run_state.level)
+
+
 func _end_run(result: StringName) -> void:
 	run_state.ended = true
 	run_state.result = result
@@ -106,7 +140,9 @@ func _end_run(result: StringName) -> void:
 func _render() -> void:
 	player.show_invulnerability(run_state.invuln_left if run_state.is_invulnerable() else 0.0)
 	grid.view_center = camera.position
+	hud.set_time(run_state.run_time)
 	grid.queue_redraw()
+	gems.queue_redraw()
 	enemies.queue_redraw()
 	projectiles.queue_redraw()
 	player.queue_redraw()
