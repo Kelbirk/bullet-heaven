@@ -1,8 +1,8 @@
 class_name WeaponSystem
 extends RefCounted
 ## Fire step (docs/design.md, "Game loop", step 4): ticks each owned weapon's cooldown and
-## asks the projectile manager for new shots. Cooldowns live in RunState. Stats are read
-## straight from WeaponData until effective stats arrive (M6/M7).
+## asks the projectile manager for new shots. Cooldowns and each weapon's effective stats
+## (upgrades applied) live in RunState, so there is no per-weapon upgrade code.
 
 ## Angle in radians between neighbouring shots when a weapon fires several at once.
 const SPREAD_ANGLE: float = 0.2
@@ -11,7 +11,7 @@ const SPREAD_ANGLE: float = 0.2
 func fire(delta: float, state: RunState, origin: Vector2, facing: Vector2,
 		enemies: EnemyManager, projectiles: ProjectileManager) -> void:
 	for w: int in state.weapons.size():
-		var data: WeaponData = ContentDB.weapon(state.weapons[w])
+		var data: WeaponData = state.weapon_stats.get(state.weapons[w], null)
 		if data == null or data.kind != WeaponData.Kind.PROJECTILE:
 			continue  # validate_data.gd reports unknown ids; other kinds arrive in M11
 		state.weapon_cooldowns[w] -= delta

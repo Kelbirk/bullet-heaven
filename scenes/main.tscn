@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://scripts/ui/results_panel.gd" id="6_o6xl0"]
 [ext_resource type="Script" path="res://scripts/systems/projectile_manager.gd" id="7_prjmg"]
 [ext_resource type="Script" path="res://scripts/systems/xp_manager.gd" id="8_xpmgr"]
+[ext_resource type="PackedScene" path="res://scenes/upgrade_menu.tscn" id="9_upmnu"]
 
 [node name="Main" type="Node2D" unique_id=714588574]
 script = ExtResource("1_sugp2")
@@ -29,6 +30,8 @@ script = ExtResource("7_prjmg")
 [node name="Camera2D" type="Camera2D" parent="." unique_id=539024928]
 
 [node name="HUD" parent="." unique_id=1445702765 instance=ExtResource("5_tefeu")]
+
+[node name="UpgradeMenu" parent="." unique_id=1938475120 instance=ExtResource("9_upmnu")]
 
 [node name="ResultsPanel" type="CanvasLayer" parent="." unique_id=1577656641]
 script = ExtResource("6_o6xl0")

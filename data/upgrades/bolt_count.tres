@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UpgradeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_data.gd" id="1_upg01"]
+
+[resource]
+script = ExtResource("1_upg01")
+id = &"bolt_count"
+display_name = "[Placeholder] Magic Bolt: Split"
+description = "+1 bolt per shot"
+target = &"magic_bolt"
+stat = &"count"
+op = 0
+amount = 1.0
+max_stacks = 2
+weight = 0.6

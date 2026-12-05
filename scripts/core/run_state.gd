@@ -22,6 +22,19 @@ const XP_BASE: int = 5
 const XP_PER_LEVEL: int = 4
 ## Distance in pixels at which XP gems start flying to the player (Perception arrives in M7).
 const BASE_PICKUP_RADIUS: float = 80.0
+## HP restored per second before upgrades (Vitality arrives in M7).
+const BASE_REGEN: float = 0.0
+## Chance per hit to crit before upgrades; crits themselves arrive in M13.
+const BASE_CRIT_CHANCE: float = 0.0
+const BASE_XP_GAIN: float = 1.0
+## Fixed seed for upgrade offers, so runs (and tests) repeat exactly.
+const UPGRADE_SEED: int = 1
+## Base value of every player stat an upgrade can target (StatCalc.PLAYER_STATS).
+const PLAYER_BASES: Dictionary[StringName, float] = {
+	&"move_speed": BASE_MOVE_SPEED, &"max_hp": BASE_MAX_HP, &"regen": BASE_REGEN,
+	&"pickup_radius": BASE_PICKUP_RADIUS, &"crit_chance": BASE_CRIT_CHANCE,
+	&"xp_gain": BASE_XP_GAIN,
+}
 
 ## Seconds since the run started.
 var run_time: float = 0.0
@@ -30,6 +43,9 @@ var frame: int = 0
 var max_hp: float = BASE_MAX_HP
 var hp: float = BASE_MAX_HP
 var move_speed: float = BASE_MOVE_SPEED
+## HP restored per second while alive.
+var regen: float = BASE_REGEN
+var crit_chance: float = BASE_CRIT_CHANCE
 var spawn_seed: int = SPAWN_SEED
 ## Seconds of invulnerability left.
 var invuln_left: float = 0.0
@@ -37,14 +53,21 @@ var invuln_left: float = 0.0
 var weapons: Array[StringName] = []
 ## Seconds until each owned weapon fires next; parallel to weapons.
 var weapon_cooldowns: PackedFloat32Array = []
+## Each owned weapon's effective stats (a copy of its WeaponData with upgrades applied),
+## rebuilt by refresh_stats() whenever an upgrade is picked.
+var weapon_stats: Dictionary[StringName, WeaponData] = {}
+## Times each upgrade has been picked this run, by upgrade id.
+var upgrade_stacks: Dictionary[StringName, int] = {}
+## Draws the upgrade offers.
+var upgrade_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## In-run level; resets every run.
 var level: int = START_LEVEL
 ## XP toward the next level. A float, because xp_gain may scale gem values.
 var xp: float = 0.0
 ## Multiplier on every XP pickup (Intellect and upgrades raise it later).
-var xp_gain: float = 1.0
+var xp_gain: float = BASE_XP_GAIN
 var pickup_radius: float = BASE_PICKUP_RADIUS
-## Levels gained but not yet spent on an upgrade card (the menu arrives in M6).
+## Levels gained but not yet spent on an upgrade card.
 var pending_level_ups: int = 0
 ## Enemies killed this run.
 var kills: int = 0
@@ -55,6 +78,8 @@ var result: StringName = &""
 
 
 func _init() -> void:
+	ContentDB.ensure_loaded()
+	upgrade_rng.seed = UPGRADE_SEED
 	add_weapon(START_WEAPON_ID)
 
 
@@ -62,6 +87,35 @@ func _init() -> void:
 func add_weapon(id: StringName) -> void:
 	weapons.append(id)
 	weapon_cooldowns.append(0.0)
+	refresh_stats()
+
+
+## Times the upgrade with this id has been picked this run.
+func stacks_of(id: StringName) -> int:
+	return upgrade_stacks.get(id, 0)
+
+
+## Recomputes every player stat and every owned weapon's stats from base values and the picked
+## upgrades. A higher max HP also heals by the amount it went up.
+func refresh_stats() -> void:
+	for stat: StringName in PLAYER_BASES:
+		var value: float = StatCalc.effective(PLAYER_BASES[stat], StatCalc.PLAYER_TARGET, stat,
+			upgrade_stacks)
+		if stat == &"max_hp":
+			hp = minf(value, hp + maxf(0.0, value - max_hp))
+		set(stat, value)
+	weapon_stats.clear()
+	for id: StringName in weapons:
+		var data: WeaponData = ContentDB.weapon(id)
+		if data != null:  # validate_data.gd reports unknown ids
+			weapon_stats[id] = StatCalc.weapon_stats(data, upgrade_stacks)
+
+
+## Restores HP up to max_hp. Does nothing once the run has ended.
+func heal(amount: float) -> void:
+	if ended or amount <= 0.0:
+		return
+	hp = minf(max_hp, hp + amount)
 
 
 func is_invulnerable() -> bool:
@@ -102,6 +156,10 @@ func add_xp(amount: float) -> int:
 	return gained
 
 
-## Counts down the invulnerability window.
-func tick(delta: float) -> void:
+## Counts down the invulnerability window and applies regen. Returns true if HP changed.
+func tick(delta: float) -> bool:
 	invuln_left = maxf(0.0, invuln_left - delta)
+	var before: float = hp
+	if not is_dead():
+		heal(regen * delta)
+	return hp != before

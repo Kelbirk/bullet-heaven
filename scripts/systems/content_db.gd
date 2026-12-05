@@ -6,11 +6,13 @@ extends Object
 
 const ENEMY_DIR: String = "res://data/enemies/"
 const WEAPON_DIR: String = "res://data/weapons/"
+const UPGRADE_DIR: String = "res://data/upgrades/"
 ## Resource file extensions as listed by ResourceLoader (.res in exported builds).
 const RESOURCE_EXTENSIONS: PackedStringArray = ["tres", "res"]
 
 static var enemies: Dictionary[StringName, EnemyData] = {}
 static var weapons: Dictionary[StringName, WeaponData] = {}
+static var upgrades: Dictionary[StringName, UpgradeData] = {}
 static var _loaded: bool = false
 
 
@@ -21,6 +23,7 @@ static func ensure_loaded() -> void:
 	_loaded = true
 	load_dir(ENEMY_DIR)
 	load_dir(WEAPON_DIR)
+	load_dir(UPGRADE_DIR)
 
 
 ## Loads every resource in dir and files it by type and id. Returns the resources loaded.
@@ -38,6 +41,11 @@ static func load_dir(dir: String) -> Array[Resource]:
 			if weapons.has(weapon.id) and weapons[weapon.id] != weapon:
 				push_error("ContentDB: duplicate weapon id %s in %s" % [weapon.id, path])
 			weapons[weapon.id] = weapon
+		elif res is UpgradeData:
+			var upgrade: UpgradeData = res
+			if upgrades.has(upgrade.id) and upgrades[upgrade.id] != upgrade:
+				push_error("ContentDB: duplicate upgrade id %s in %s" % [upgrade.id, path])
+			upgrades[upgrade.id] = upgrade
 		loaded.append(res)
 	return loaded
 
@@ -59,3 +67,8 @@ static func enemy(id: StringName) -> EnemyData:
 ## The weapon with this id, or null if there is none.
 static func weapon(id: StringName) -> WeaponData:
 	return weapons.get(id, null)
+
+
+## The upgrade with this id, or null if there is none.
+static func upgrade(id: StringName) -> UpgradeData:
+	return upgrades.get(id, null)

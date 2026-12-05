@@ -10,7 +10,7 @@ signal health_changed(hp: float, max_hp: float)
 signal run_ended(state: RunState)
 ## Emitted on every XP change and at run start, for the HUD.
 signal xp_changed(xp: float, needed: int, level: int)
-## Emitted once per level gained, with the level reached (the upgrade menu hooks in at M6).
+## Emitted once per level gained, with the level reached (System messages hook in at M8).
 signal leveled_up(level: int)
 
 ## Placeholder wave schedule until gates arrive in M9 (then it comes from GateData.waves).
@@ -26,6 +26,10 @@ var schedule: Array[WaveData] = []
 ## Replaceable by tests before stepping, to run their own schedule.
 var spawner: Spawner
 var weapons: WeaponSystem = WeaponSystem.new()
+## True while the upgrade menu is open; the tree is paused and step() does nothing.
+var choosing_upgrade: bool = false
+## The upgrades the open menu offers.
+var offered: Array[UpgradeData] = []
 
 @onready var grid: ArenaGrid = $ArenaGrid
 @onready var gems: XpManager = $XpManager
@@ -35,6 +39,7 @@ var weapons: WeaponSystem = WeaponSystem.new()
 @onready var camera: Camera2D = $Camera2D
 @onready var hud: Hud = $HUD
 @onready var results_panel: ResultsPanel = $ResultsPanel
+@onready var upgrade_menu: UpgradeMenu = $UpgradeMenu
 
 
 func _ready() -> void:
@@ -43,6 +48,7 @@ func _ready() -> void:
 	xp_changed.connect(hud.set_xp)
 	run_ended.connect(results_panel.show_result)
 	results_panel.restart_requested.connect(start_run)
+	upgrade_menu.picked.connect(choose_upgrade)
 	schedule = placeholder_waves()
 	start_run()
 
@@ -62,15 +68,17 @@ func start_run() -> void:
 	player.reset()
 	camera.position = player.position
 	results_panel.hide()
+	_close_upgrade_menu()
 	health_changed.emit(run_state.hp, run_state.max_hp)
 	_emit_xp()
 	_render()
 
 
 ## Advances the run by one fixed step. Systems are called here in order as they are added.
-## Does nothing once the run has ended.
+## Does nothing once the run has ended or while the upgrade menu is open (tests call step()
+## directly, so pausing the tree alone would not stop them).
 func step(delta: float) -> void:
-	if run_state.ended:
+	if run_state.ended or choosing_upgrade:
 		return
 	run_state.run_time += delta
 	run_state.frame += 1
@@ -94,12 +102,14 @@ func step(delta: float) -> void:
 	_resolve_contact(delta, contact)
 	# 7. Collect and 8. Level-up
 	_collect(delta)
+	_offer_upgrades()
 	# 9. Render
 	_render()
 
 
 func _resolve_contact(delta: float, contact: float) -> void:
-	run_state.tick(delta)
+	if run_state.tick(delta):
+		health_changed.emit(run_state.hp, run_state.max_hp)
 	if not run_state.take_damage(contact):
 		return
 	health_changed.emit(run_state.hp, run_state.max_hp)
@@ -124,6 +134,46 @@ func _collect(delta: float) -> void:
 	_emit_xp()
 	for i: int in gained:
 		leveled_up.emit(run_state.level - gained + 1 + i)
+
+
+## Applies the offered upgrade with this id (the menu's picked signal, or a test), spends one
+## pending level-up, then opens the menu for the next one or resumes the run.
+func choose_upgrade(id: StringName) -> void:
+	if not choosing_upgrade:
+		return
+	for upgrade: UpgradeData in offered:
+		if upgrade.id == id:
+			UpgradeManager.apply(run_state, upgrade)
+			run_state.pending_level_ups -= 1
+			health_changed.emit(run_state.hp, run_state.max_hp)
+			_offer_upgrades()
+			return
+	push_error("Game: upgrade %s was not offered" % id)
+
+
+## Level-up step: opens the menu (pausing the tree) for the next pending level-up. A level-up
+## with nothing eligible heals instead, with no menu. Closes the menu when none are left.
+func _offer_upgrades() -> void:
+	while run_state.pending_level_ups > 0 and not run_state.ended:
+		offered = UpgradeManager.offers(run_state)
+		if not offered.is_empty():
+			choosing_upgrade = true
+			get_tree().paused = true
+			upgrade_menu.open(offered, run_state.upgrade_stacks)
+			return
+		run_state.pending_level_ups -= 1
+		UpgradeManager.apply_fallback(run_state)
+		health_changed.emit(run_state.hp, run_state.max_hp)
+	if choosing_upgrade:
+		_close_upgrade_menu()
+
+
+func _close_upgrade_menu() -> void:
+	if choosing_upgrade:
+		get_tree().paused = false
+	choosing_upgrade = false
+	offered = []
+	upgrade_menu.close()
 
 
 func _emit_xp() -> void:

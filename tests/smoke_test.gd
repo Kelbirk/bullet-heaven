@@ -11,6 +11,8 @@ const MOVE_TOLERANCE: float = 0.5
 const WAVE_FRAMES: int = 60 * 50
 ## Invulnerability given for the wave check: longer than WAVE_FRAMES.
 const WAVE_INVULN_SECONDS: float = 1000.0
+## Exactly the XP for Lv.1 → Lv.2.
+const ONE_LEVEL_XP: int = 9
 
 
 func _initialize() -> void:
@@ -22,6 +24,7 @@ func _initialize() -> void:
 		_check_movement(t, game)
 		_check_contact(t, game)
 		_check_enemies(t, game)
+		_check_upgrade_menu(t, game)
 	_check_grid(t)
 	t.finish(self)
 
@@ -102,6 +105,31 @@ func _check_enemies(t: TestUtils, game: Game) -> void:
 		all_near = all_near and p.distance_to(game.player.position) <= limit
 	t.check(all_near, "enemies stay within the recycle ring while the player runs")
 	t.check(not game.run_state.ended, "the run is still going")
+
+
+## Injected XP opens the upgrade menu, and the pick changes the stat it names.
+func _check_upgrade_menu(t: TestUtils, game: Game) -> void:
+	game.start_run()
+	game.gems.drop(game.player.position, ONE_LEVEL_XP)
+	game.step(TestUtils.STEP)
+	t.check(game.choosing_upgrade and game.upgrade_menu.visible and paused,
+		"injected XP opens the upgrade menu and pauses")
+	if not game.choosing_upgrade:
+		return
+	var pick: UpgradeData = game.offered[0]
+	var before: float = _stat_of(game, pick)
+	game.choose_upgrade(pick.id)
+	t.check(_stat_of(game, pick) != before, "picking %s changes %s" % [pick.id, pick.stat])
+	t.check(not paused and not game.choosing_upgrade, "the run resumes after the pick")
+
+
+## The current value of the stat an upgrade names (owned weapon count for a weapon card).
+func _stat_of(game: Game, upgrade: UpgradeData) -> float:
+	if upgrade.grants_weapon != &"":
+		return game.run_state.weapons.size()
+	if upgrade.target == StatCalc.PLAYER_TARGET:
+		return game.run_state.get(upgrade.stat)
+	return game.run_state.weapon_stats[upgrade.target].get(upgrade.stat)
 
 
 func _check_grid(t: TestUtils) -> void:

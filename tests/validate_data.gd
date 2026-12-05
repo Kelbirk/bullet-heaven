@@ -1,10 +1,13 @@
 extends SceneTree
 ## Data validation (docs/design.md, "Testing"): covers data/ and tests/data/.
-## Grows as content types arrive; M2 checks enemies, M4 weapons.
+## Grows as content types arrive; M2 checks enemies, M4 weapons, M6 upgrades.
 ## Run: godot --headless --path . --script tests/validate_data.gd
 
 const ENEMY_DIRS: PackedStringArray = ["res://data/enemies/", "res://tests/data/"]
 const WEAPON_DIRS: PackedStringArray = ["res://data/weapons/", "res://tests/data/"]
+const UPGRADE_DIRS: PackedStringArray = [
+	"res://data/upgrades/", "res://tests/data/", "res://tests/data/upgrades/",
+]
 
 
 func _initialize() -> void:
@@ -23,6 +26,13 @@ func _initialize() -> void:
 			if weapon != null:
 				_check_weapon(t, weapon, path, weapon_ids)
 	t.check(weapon_ids.has(RunState.START_WEAPON_ID), "the starting weapon id exists")
+	var upgrade_ids: Dictionary[StringName, String] = {}
+	for dir: String in UPGRADE_DIRS:
+		for path: String in ContentDB.resource_paths(dir):
+			var upgrade: UpgradeData = load(path) as UpgradeData
+			if upgrade != null:
+				_check_upgrade(t, upgrade, path, upgrade_ids, weapon_ids)
+	t.check(not upgrade_ids.is_empty(), "there is at least one upgrade")
 	t.finish(self)
 
 
@@ -52,3 +62,24 @@ func _check_weapon(t: TestUtils, w: WeaponData, path: String,
 	t.check(w.radius > 0.0, "%s: radius > 0" % path)
 	t.check(w.count >= 1, "%s: count >= 1" % path)
 	t.check(w.pierce >= 0, "%s: pierce >= 0" % path)
+
+
+func _check_upgrade(t: TestUtils, u: UpgradeData, path: String,
+		ids: Dictionary[StringName, String], weapon_ids: Dictionary[StringName, String]) -> void:
+	t.check(u.id != &"", "%s has an id" % path)
+	t.check(not ids.has(u.id), "%s: id %s is unique (also in %s)" % [path, u.id, ids.get(u.id, "")])
+	ids[u.id] = path
+	t.check(not u.display_name.is_empty(), "%s has a display_name" % path)
+	t.check(u.max_stacks >= 1, "%s: max_stacks >= 1" % path)
+	t.check(u.weight > 0.0, "%s: weight > 0" % path)
+	if u.grants_weapon != &"":
+		t.check(weapon_ids.has(u.grants_weapon),
+			"%s: grants_weapon %s is a known weapon id" % [path, u.grants_weapon])
+		return
+	if u.target == StatCalc.PLAYER_TARGET:
+		t.check(u.stat in StatCalc.PLAYER_STATS, "%s: %s is a player stat" % [path, u.stat])
+	else:
+		t.check(weapon_ids.has(u.target), "%s: target %s is a known weapon id or player" % [path, u.target])
+		t.check(u.stat in StatCalc.WEAPON_STATS, "%s: %s is a weapon stat" % [path, u.stat])
+	t.check(u.op != UpgradeData.Op.MULTIPLY or u.amount > 0.0,
+		"%s: a MULTIPLY amount is > 0" % path)

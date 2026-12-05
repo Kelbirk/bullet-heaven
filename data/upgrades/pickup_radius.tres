@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UpgradeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_data.gd" id="1_upg01"]
+
+[resource]
+script = ExtResource("1_upg01")
+id = &"pickup_radius"
+display_name = "[Placeholder] Mana Sense"
+description = "+20 pickup radius"
+target = &"player"
+stat = &"pickup_radius"
+op = 0
+amount = 20.0
+max_stacks = 5
+weight = 0.8

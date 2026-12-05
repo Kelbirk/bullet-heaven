@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UpgradeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_data.gd" id="1_upg01"]
+
+[resource]
+script = ExtResource("1_upg01")
+id = &"bolt_damage"
+display_name = "[Placeholder] Magic Bolt: Power"
+description = "+2 damage"
+target = &"magic_bolt"
+stat = &"damage"
+op = 0
+amount = 2.0
+max_stacks = 5
+weight = 1.0
