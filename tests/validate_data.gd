@@ -1,10 +1,12 @@
 extends SceneTree
 ## Data validation (docs/design.md, "Testing"): covers data/ and tests/data/.
-## Grows as content types arrive; M2 checks enemies, M4 weapons, M6 upgrades.
+## Grows as content types arrive; M2 checks enemies, M4 weapons, M6 upgrades, M7 the save.
 ## Run: godot --headless --path . --script tests/validate_data.gd
 
 const ENEMY_DIRS: PackedStringArray = ["res://data/enemies/", "res://tests/data/"]
 const WEAPON_DIRS: PackedStringArray = ["res://data/weapons/", "res://tests/data/"]
+## Scratch file for the default-save round trip.
+const SAVE_CHECK_PATH: String = "user://validate_save.json"
 const UPGRADE_DIRS: PackedStringArray = [
 	"res://data/upgrades/", "res://tests/data/", "res://tests/data/upgrades/",
 ]
@@ -33,7 +35,17 @@ func _initialize() -> void:
 			if upgrade != null:
 				_check_upgrade(t, upgrade, path, upgrade_ids, weapon_ids)
 	t.check(not upgrade_ids.is_empty(), "there is at least one upgrade")
+	_check_default_save(t, weapon_ids)
 	t.finish(self)
+
+
+func _check_default_save(t: TestUtils, weapon_ids: Dictionary[StringName, String]) -> void:
+	var defaults: Dictionary = SaveSystem.defaults()
+	t.check(SaveSystem.write(defaults, SAVE_CHECK_PATH), "the default save can be written")
+	t.check(SaveSystem.read(SAVE_CHECK_PATH) == defaults, "a default save written and loaded again is identical")
+	DirAccess.remove_absolute(SAVE_CHECK_PATH)
+	for id: String in defaults["unlocked_skills"]:
+		t.check(weapon_ids.has(StringName(id)), "default unlocked skill %s is a known weapon id" % id)
 
 
 func _check_enemy(t: TestUtils, e: EnemyData, path: String,

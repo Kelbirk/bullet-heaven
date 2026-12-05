@@ -4,10 +4,14 @@ extends RefCounted
 ##   var t := TestUtils.new("smoke")
 ##   t.check(cond, "what should be true")
 ##   t.finish(self)   # prints a summary and quits with 0 (pass) or 1 (fail)
+## Creating one points MetaState at a fresh test save, so tests start from the defaults and
+## never touch the player's own save.
 
 ## Fixed simulation step used by every test (matches physics_ticks_per_second = 60).
 const STEP: float = 1.0 / 60.0
 const MAIN_SCENE: String = "res://scenes/main.tscn"
+## Save file every test uses instead of the player's (see Meta.state.use_save()).
+const TEST_SAVE_PATH: String = "user://test_save.json"
 const MOVE_ACTIONS: Array[StringName] = [&"move_left", &"move_right", &"move_up", &"move_down"]
 
 var test_name: String
@@ -17,6 +21,7 @@ var failures: PackedStringArray = []
 
 func _init(name: String) -> void:
 	test_name = name
+	Meta.state.use_save(TEST_SAVE_PATH)
 
 
 ## Records one assertion. Failures are collected so one run reports all of them.

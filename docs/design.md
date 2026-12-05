@@ -84,7 +84,7 @@ Intellect
 XP gain and skill area
 Perception
 Pickup radius and critical chance
-Every stat starts at 5. Each point above 5 gives (defaults to tune, no cap):
+Every stat starts at 5 and takes at most 5 points, so it tops out at 10 (StatCalc.MAX_POINTS_PER_STAT). Each point above 5 gives (defaults to tune):
 • Might: +5% skill damage.
 • Agility: −2% cooldown, applied multiplicatively (0.98 ^ points).
 • Vitality: +10 max HP and +0.1 HP per second regeneration.

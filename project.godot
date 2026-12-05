@@ -11,8 +11,12 @@ config_version=5
 [application]
 
 config/name="Bullet Heaven"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/hub.tscn"
 config/features=PackedStringArray("4.7")
+
+[autoload]
+
+MetaState="*res://scripts/core/meta_state.gd"
 
 [debug]
 

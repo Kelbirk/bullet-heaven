@@ -2,7 +2,8 @@ class_name StatCalc
 extends Object
 ## Effective-stat formulas (docs/design.md, "Rules for data"). An effective stat is
 ## (base + every ADD) × every MULTIPLY, over the upgrades a run has picked, kept at or above a
-## floor per stat. Permanent-stat bonuses join the base in M7.
+## floor per stat. The base already carries the permanent-stat bonuses (permanent_base()), so a
+## stat is base value, then permanent stats, then upgrades.
 
 const PLAYER_TARGET: StringName = &"player"
 ## Player stats an upgrade may target with &"player".
@@ -22,6 +23,58 @@ const FLOORS: Dictionary[StringName, float] = {
 }
 ## Highest value for stats that are chances.
 const CEILINGS: Dictionary[StringName, float] = { &"crit_chance": 1.0 }
+
+## The five permanent stats spent in the hub (docs/design.md, "Stat effects"), in display order.
+const PERMANENT_STATS: Array[StringName] = [
+	&"might", &"agility", &"vitality", &"intellect", &"perception",
+]
+## Every permanent stat starts here; only points above it give bonuses.
+const STAT_START: int = 5
+## Most points that can be spent on one stat, so a stat tops out at STAT_START + this.
+const MAX_POINTS_PER_STAT: int = 5
+## Bonuses per point above STAT_START (defaults to tune).
+const MIGHT_DAMAGE_PER_POINT: float = 0.05
+const AGILITY_COOLDOWN_FACTOR: float = 0.98
+const VITALITY_HP_PER_POINT: float = 10.0
+const VITALITY_REGEN_PER_POINT: float = 0.1
+const INTELLECT_XP_PER_POINT: float = 0.03
+const INTELLECT_AREA_PER_POINT: float = 0.02
+const PERCEPTION_PICKUP_PER_POINT: float = 0.04
+const PERCEPTION_CRIT_PER_POINT: float = 0.01
+
+
+## The highest value a permanent stat can reach.
+static func stat_max() -> int:
+	return STAT_START + MAX_POINTS_PER_STAT
+
+
+## Points above STAT_START in a permanent stat (stat name → value); a missing stat counts as
+## STAT_START, so an empty dictionary means no bonuses.
+static func points(stats: Dictionary[StringName, int], stat: StringName) -> int:
+	return maxi(0, stats.get(stat, STAT_START) - STAT_START)
+
+
+## A player or weapon stat's base value with the permanent-stat bonuses applied.
+static func permanent_base(base: float, stat: StringName,
+		stats: Dictionary[StringName, int]) -> float:
+	match stat:
+		&"damage":
+			return base * (1.0 + MIGHT_DAMAGE_PER_POINT * points(stats, &"might"))
+		&"cooldown":
+			return base * pow(AGILITY_COOLDOWN_FACTOR, points(stats, &"agility"))
+		&"max_hp":
+			return base + VITALITY_HP_PER_POINT * points(stats, &"vitality")
+		&"regen":
+			return base + VITALITY_REGEN_PER_POINT * points(stats, &"vitality")
+		&"xp_gain":
+			return base * (1.0 + INTELLECT_XP_PER_POINT * points(stats, &"intellect"))
+		&"area":
+			return base * (1.0 + INTELLECT_AREA_PER_POINT * points(stats, &"intellect"))
+		&"pickup_radius":
+			return base * (1.0 + PERCEPTION_PICKUP_PER_POINT * points(stats, &"perception"))
+		&"crit_chance":
+			return base + PERCEPTION_CRIT_PER_POINT * points(stats, &"perception")
+	return base
 
 
 ## The effective value of target's stat, from base and the stacks of every picked upgrade
@@ -43,13 +96,14 @@ static func effective(base: float, target: StringName, stat: StringName,
 	return minf(value, CEILINGS.get(stat, INF))
 
 
-## A copy of base with every upgradeable stat replaced by its effective value. Int stats are
-## rounded to the nearest whole number.
-static func weapon_stats(base: WeaponData, stacks: Dictionary[StringName, int]) -> WeaponData:
+## A copy of base with every upgradeable stat replaced by its effective value, permanent stats
+## (stat name → value) included. Int stats are rounded to the nearest whole number.
+static func weapon_stats(base: WeaponData, stacks: Dictionary[StringName, int],
+		stats: Dictionary[StringName, int] = {}) -> WeaponData:
 	var out: WeaponData = base.duplicate() as WeaponData
 	for stat: StringName in WEAPON_STATS:
 		var raw: Variant = base.get(stat)
-		var value: float = effective(float(raw), base.id, stat, stacks)
+		var value: float = effective(permanent_base(float(raw), stat, stats), base.id, stat, stacks)
 		if typeof(raw) == TYPE_INT:
 			out.set(stat, roundi(value))
 		else:

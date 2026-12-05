@@ -3,7 +3,7 @@ extends RefCounted
 ## All data of one gate run (docs/design.md, "Defaults to tune"). game.gd makes a fresh one
 ## in start_run(), so nothing leaks from one run into the next.
 
-## Max HP before permanent stats (Vitality arrives in M7).
+## Max HP before permanent stats (Vitality).
 const BASE_MAX_HP: float = 50.0
 ## Seconds of invulnerability after contact damage.
 const INVULN_TIME: float = 0.5
@@ -20,9 +20,9 @@ const START_LEVEL: int = 1
 ## XP needed for the next level is XP_BASE + XP_PER_LEVEL × level (docs/design.md, "Defaults to tune").
 const XP_BASE: int = 5
 const XP_PER_LEVEL: int = 4
-## Distance in pixels at which XP gems start flying to the player (Perception arrives in M7).
+## Distance in pixels at which XP gems start flying to the player, before Perception.
 const BASE_PICKUP_RADIUS: float = 80.0
-## HP restored per second before upgrades (Vitality arrives in M7).
+## HP restored per second before Vitality and upgrades.
 const BASE_REGEN: float = 0.0
 ## Chance per hit to crit before upgrades; crits themselves arrive in M13.
 const BASE_CRIT_CHANCE: float = 0.0
@@ -75,9 +75,16 @@ var kills: int = 0
 var ended: bool = false
 ## Why the run ended, e.g. &"death". Empty while running.
 var result: StringName = &""
+## Permanent stat points this run earned, set when it ends.
+var reward_points: int = 0
+## Permanent stats (stat name → value), copied at run start; a run never writes back to them.
+var stats: Dictionary[StringName, int] = {}
 
 
-func _init() -> void:
+## permanent_stats: stat name → value, from Meta.state.stats_snapshot(). Copied, so later changes
+## to the dictionary passed in never reach this run. Empty means every stat at its start value.
+func _init(permanent_stats: Dictionary[StringName, int] = {}) -> void:
+	stats = permanent_stats.duplicate()
 	ContentDB.ensure_loaded()
 	upgrade_rng.seed = UPGRADE_SEED
 	add_weapon(START_WEAPON_ID)
@@ -95,12 +102,12 @@ func stacks_of(id: StringName) -> int:
 	return upgrade_stacks.get(id, 0)
 
 
-## Recomputes every player stat and every owned weapon's stats from base values and the picked
-## upgrades. A higher max HP also heals by the amount it went up.
+## Recomputes every player stat and every owned weapon's stats from base values, permanent stats
+## and the picked upgrades. A higher max HP also heals by the amount it went up.
 func refresh_stats() -> void:
 	for stat: StringName in PLAYER_BASES:
-		var value: float = StatCalc.effective(PLAYER_BASES[stat], StatCalc.PLAYER_TARGET, stat,
-			upgrade_stacks)
+		var base: float = StatCalc.permanent_base(PLAYER_BASES[stat], stat, stats)
+		var value: float = StatCalc.effective(base, StatCalc.PLAYER_TARGET, stat, upgrade_stacks)
 		if stat == &"max_hp":
 			hp = minf(value, hp + maxf(0.0, value - max_hp))
 		set(stat, value)
@@ -108,7 +115,7 @@ func refresh_stats() -> void:
 	for id: StringName in weapons:
 		var data: WeaponData = ContentDB.weapon(id)
 		if data != null:  # validate_data.gd reports unknown ids
-			weapon_stats[id] = StatCalc.weapon_stats(data, upgrade_stacks)
+			weapon_stats[id] = StatCalc.weapon_stats(data, upgrade_stacks, stats)
 
 
 ## Restores HP up to max_hp. Does nothing once the run has ended.

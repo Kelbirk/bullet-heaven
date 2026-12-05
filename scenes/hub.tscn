@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/hub.gd" id="1_qssp3"]
+
+[node name="Hub" type="Control" unique_id=65850643]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("1_qssp3")

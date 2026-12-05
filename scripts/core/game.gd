@@ -19,6 +19,9 @@ const PLACEHOLDER_SPAWNS_PER_SECOND: float = 1.0
 const PLACEHOLDER_MAX_ALIVE: int = 40
 const PLACEHOLDER_WAVE_END: float = 600.0
 const RESULT_DEATH: StringName = &"death"
+## Permanent stat points a death awards, so a bad run still moves the character forward
+## (docs/design.md, "Defaults to tune"; clears and leaving arrive with gates in M9).
+const DEATH_REWARD_POINTS: int = 1
 
 var run_state: RunState
 ## Wave schedule used by start_run(). Tests may set it, then call start_run().
@@ -48,6 +51,7 @@ func _ready() -> void:
 	xp_changed.connect(hud.set_xp)
 	run_ended.connect(results_panel.show_result)
 	results_panel.restart_requested.connect(start_run)
+	results_panel.hub_requested.connect(Meta.state.go_to_hub)
 	upgrade_menu.picked.connect(choose_upgrade)
 	schedule = placeholder_waves()
 	start_run()
@@ -57,10 +61,10 @@ func _physics_process(delta: float) -> void:
 	step(delta)
 
 
-## Starts a run from scratch: a fresh RunState, no enemies, projectiles or gems, the player
-## back at the origin.
+## Starts a run from scratch: a fresh RunState with a copy of the permanent stats, no enemies,
+## projectiles or gems, the player back at the origin.
 func start_run() -> void:
-	run_state = RunState.new()
+	run_state = RunState.new(Meta.state.stats_snapshot())
 	spawner = Spawner.new(schedule, run_state.spawn_seed)
 	enemies.clear()
 	projectiles.clear()
@@ -184,6 +188,9 @@ func _end_run(result: StringName) -> void:
 	run_state.ended = true
 	run_state.result = result
 	run_state.invuln_left = 0.0
+	if result == RESULT_DEATH:
+		run_state.reward_points = DEATH_REWARD_POINTS
+	Meta.state.award_points(run_state.reward_points)
 	run_ended.emit(run_state)
 
 

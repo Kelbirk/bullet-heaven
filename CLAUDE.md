@@ -21,7 +21,7 @@ The spec is `docs/design.md`: read it at the start of every session.
 - Data-driven: enemies, weapons, upgrades and gates are `Resource` files in `data/`; story and System message text are JSON in `data/story/`, never in scripts.
 - Enemies, projectiles, XP gems and damage numbers are rows in manager arrays, never nodes; each manager draws its rows in one `_draw()`.
 - The game loop runs in a fixed order from `game.gd`'s `step(delta)`; tests call `step()` directly.
-- Only autoload: `MetaState`. All run data goes through `RunState`.
+- Only autoload: `MetaState`. Reach it as `Meta.state` (its `class_name` plus a static), never by the autoload name: under `--script` scripts compile before autoload names exist, so naming `MetaState` breaks every test. All run data goes through `RunState`.
 - Only six `.tscn` files: main, player, hud, upgrade_menu, hub, dialogue.
 - Layout: `scenes/`, `scripts/`, `data/`, `tests/` (test-only content in `tests/data/`), `docs/`.
 - No script over ~300 lines; no magic numbers (data or named constants).
