@@ -144,7 +144,7 @@ func _check_death(t: TestUtils, game: Game, data: EnemyData) -> void:
 		frames += 1
 	t.check(game.run_state.ended, "the run ends at 0 HP")
 	t.check(game.run_state.hp == 0.0, "HP stops at 0, not below")
-	t.check(game.run_state.result == Game.RESULT_DEATH, "the result is death")
+	t.check(game.run_state.result == GateRewards.RESULT_DEATH, "the result is death")
 	t.check(ended_events.size() == 1 and ended_events[0] == game.run_state,
 		"run_ended fires once with the run's state")
 	t.check(game.results_panel.visible, "the results panel shows on death")

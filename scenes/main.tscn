@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://scripts/systems/xp_manager.gd" id="8_xpmgr"]
 [ext_resource type="PackedScene" path="res://scenes/upgrade_menu.tscn" id="9_upmnu"]
 [ext_resource type="Script" path="res://scripts/ui/message_panel.gd" id="10_msgpn"]
+[ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="11_psmnu"]
 
 [node name="Main" type="Node2D" unique_id=714588574]
 script = ExtResource("1_sugp2")
@@ -39,3 +40,6 @@ script = ExtResource("6_o6xl0")
 
 [node name="MessagePanel" type="CanvasLayer" parent="." unique_id=1402718653]
 script = ExtResource("10_msgpn")
+
+[node name="PauseMenu" type="CanvasLayer" parent="." unique_id=1290384756]
+script = ExtResource("11_psmnu")

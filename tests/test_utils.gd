@@ -12,6 +12,8 @@ const STEP: float = 1.0 / 60.0
 const MAIN_SCENE: String = "res://scenes/main.tscn"
 ## Save file every test uses instead of the player's (see Meta.state.use_save()).
 const TEST_SAVE_PATH: String = "user://test_save.json"
+## The first campaign gate's enemy, for tests that need a real one.
+const BASIC_ENEMY_ID: StringName = &"bandit_thug"
 const MOVE_ACTIONS: Array[StringName] = [&"move_left", &"move_right", &"move_up", &"move_down"]
 
 var test_name: String

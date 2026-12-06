@@ -1,13 +1,28 @@
 {
-	"level_up": { "text": "[Level Up] Lv.{level}", "closes_on": "level_picked" },
+	"level_up": {
+		"text": "[Level Up] Lv.{level}",
+		"closes_on": "level_picked"
+	},
 	"boss_spawn": "[Warning] Gate boss detected",
-	"gate_cleared": "[Gate Cleared]",
+	"gate_cleared": "[Gate Cleared] Stat points +{points}",
 	"defeat": "[Defeat] Stat points +{points}",
 	"stat_up": "[Stat Up] {stat} {value}",
 	"status_title": "[Status Window]",
 	"upgrade_title": "[Level Up] Choose an upgrade",
 	"results_defeat": "[Defeat]",
-	"enter_gate": "Enter Gate",
 	"dismiss_hint": "({key})",
-	"more_waiting": "+{count} more"
+	"more_waiting": "+{count} more",
+	"skill_unlocked": "[Skill Unlocked] {skill}",
+	"rank_up": "[Rank Up] Rank {rank}",
+	"gate_left": "[Gate Abandoned] No stat points",
+	"results_clear": "[Gate Cleared]",
+	"results_left": "[Gate Abandoned]",
+	"results_skill": "Skill unlocked: {skill}",
+	"pause_title": "[Paused]",
+	"resume": "Resume",
+	"leave_gate": "Leave Gate",
+	"gate_select_title": "[Gate Select]",
+	"gate_entry": "Rank {rank}  {name}{status}",
+	"gate_status_cleared": "  (Cleared)",
+	"gate_status_locked": "  (Locked)"
 }

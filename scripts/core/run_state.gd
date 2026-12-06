@@ -27,6 +27,8 @@ const BASE_REGEN: float = 0.0
 ## Chance per hit to crit before upgrades; crits themselves arrive in M13.
 const BASE_CRIT_CHANCE: float = 0.0
 const BASE_XP_GAIN: float = 1.0
+## boss_uid before the boss spawns.
+const NO_BOSS: int = -1
 ## Fixed seed for upgrade offers, so runs (and tests) repeat exactly.
 const UPGRADE_SEED: int = 1
 ## Base value of every player stat an upgrade can target (StatCalc.PLAYER_STATS).
@@ -73,10 +75,18 @@ var pending_level_ups: int = 0
 var kills: int = 0
 ## Set when the run is over; game.gd stops stepping the simulation.
 var ended: bool = false
-## Why the run ended, e.g. &"death". Empty while running.
+## Why the run ended: one of GateRewards' RESULT_ ids. Empty while running.
 var result: StringName = &""
 ## Permanent stat points this run earned, set when it ends.
 var reward_points: int = 0
+## Set when the run ends: whether it was the gate's first clear, the skill it unlocked (or
+## empty) and whether the protagonist's rank rose.
+var first_clear: bool = false
+var unlocked_skill: StringName = &""
+var ranked_up: bool = false
+## The gate's boss: whether it has spawned, and its EnemyManager uid (-1 before it spawns).
+var boss_spawned: bool = false
+var boss_uid: int = NO_BOSS
 ## Permanent stats (stat name → value), copied at run start; a run never writes back to them.
 var stats: Dictionary[StringName, int] = {}
 

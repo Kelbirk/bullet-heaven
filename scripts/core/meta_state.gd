@@ -15,11 +15,15 @@ signal changed
 const HUB_SCENE: String = "res://scenes/hub.tscn"
 const RUN_SCENE: String = "res://scenes/main.tscn"
 const TRUTH_FLAG: String = "truth_revealed"
+## Gate and protagonist ranks, lowest first.
+const RANKS: Array[StringName] = [&"E", &"D", &"C", &"B", &"A", &"S"]
 
 ## Where the save is read and written. Tests point it elsewhere with use_save().
 var save_path: String = SaveSystem.DEFAULT_PATH
 ## The save as a JSON-shaped dictionary, always normalized (SaveSystem.normalize()).
 var data: Dictionary = SaveSystem.defaults()
+## The gate the next run plays (go_to_gate()); empty means the first campaign gate.
+var current_gate: StringName = &""
 
 
 func _init() -> void:
@@ -103,6 +107,39 @@ func award_points(amount: int) -> void:
 	_commit()
 
 
+func is_cleared(gate_id: StringName) -> bool:
+	return data["cleared_gates"].has(String(gate_id))
+
+
+## Whether a gate can be entered: it needs nothing, or the gate it requires is cleared.
+func is_gate_available(gate: GateData) -> bool:
+	return gate.requires == &"" or is_cleared(gate.requires)
+
+
+## Records a gate clear and its rewards, then saves once: the gate as cleared, the points, a
+## skill to unlock (or empty), and the rank raised to the gate's rank if that is higher.
+## Returns true if the rank rose.
+func record_clear(gate: GateData, points: int, skill_id: StringName) -> bool:
+	if not is_cleared(gate.id):
+		data["cleared_gates"].append(String(gate.id))
+	if skill_id != &"" and not unlocked_skills().has(skill_id):
+		data["unlocked_skills"].append(String(skill_id))
+	data["stat_points_unspent"] = unspent_points() + maxi(0, points)
+	var ranked_up: bool = RANKS.find(gate.rank) > RANKS.find(StringName(rank()))
+	if ranked_up:
+		data["rank"] = String(gate.rank)
+	_commit()
+	return ranked_up
+
+
+## The gate the next run plays: current_gate, or the first campaign gate if none is set.
+func selected_gate() -> GateData:
+	if current_gate != &"":
+		return ContentDB.gate(current_gate)
+	var campaign: Array[GateData] = ContentDB.campaign_gates()
+	return null if campaign.is_empty() else campaign[0]
+
+
 func flag(key: String) -> bool:
 	return data["flags"].get(key, false) == true
 
@@ -122,7 +159,9 @@ func go_to_hub() -> void:
 	_change_scene(HUB_SCENE)
 
 
-func go_to_run() -> void:
+## Starts a run of the gate with this id.
+func go_to_gate(gate_id: StringName) -> void:
+	current_gate = gate_id
 	_change_scene(RUN_SCENE)
 
 

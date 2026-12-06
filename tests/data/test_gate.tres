@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="GateData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/gate_data.gd" id="1_tgate"]
+[ext_resource type="Script" path="res://scripts/resources/wave_data.gd" id="2_twave"]
+
+[sub_resource type="Resource" id="Resource_test_wave"]
+script = ExtResource("2_twave")
+start_time = 0.0
+end_time = 60.0
+enemy_id = &"test_enemy"
+spawns_per_second = 2.0
+max_alive = 10
+
+[resource]
+script = ExtResource("1_tgate")
+id = &"test_gate"
+fantasy_name = "Test Gate"
+real_name = "Test Gate (real)"
+rank = &"D"
+duration = 5.0
+waves = Array[ExtResource("2_twave")]([SubResource("Resource_test_wave")])
+boss_id = &"test_boss"
+reward_stat_points = 3
+reward_skill_id = &"test_weapon"

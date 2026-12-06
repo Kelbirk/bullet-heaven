@@ -1,13 +1,14 @@
 extends SceneTree
 ## Data validation (docs/design.md, "Testing"): covers data/ and tests/data/.
 ## Grows as content types arrive; M2 checks enemies, M4 weapons, M6 upgrades, M7 the save,
-## M8 the System message templates.
+## M8 the System message templates, M9 gates.
 ## Run: godot --headless --path . --script tests/validate_data.gd
 
 const ENEMY_DIRS: PackedStringArray = ["res://data/enemies/", "res://tests/data/"]
 const WEAPON_DIRS: PackedStringArray = ["res://data/weapons/", "res://tests/data/"]
 ## Scratch file for the default-save round trip.
 const SAVE_CHECK_PATH: String = "user://validate_save.json"
+const GATE_DIRS: PackedStringArray = ["res://data/gates/", "res://tests/data/"]
 const UPGRADE_DIRS: PackedStringArray = [
 	"res://data/upgrades/", "res://tests/data/", "res://tests/data/upgrades/",
 ]
@@ -21,7 +22,6 @@ func _initialize() -> void:
 			var enemy: EnemyData = load(path) as EnemyData
 			if enemy != null:
 				_check_enemy(t, enemy, path, ids)
-	t.check(ids.has(Game.PLACEHOLDER_ENEMY_ID), "the placeholder wave's enemy id exists")
 	var weapon_ids: Dictionary[StringName, String] = {}
 	for dir: String in WEAPON_DIRS:
 		for path: String in ContentDB.resource_paths(dir):
@@ -36,6 +36,14 @@ func _initialize() -> void:
 			if upgrade != null:
 				_check_upgrade(t, upgrade, path, upgrade_ids, weapon_ids)
 	t.check(not upgrade_ids.is_empty(), "there is at least one upgrade")
+	var gates: Dictionary[StringName, GateData] = {}
+	for dir: String in GATE_DIRS:
+		for path: String in ContentDB.resource_paths(dir):
+			var gate: GateData = load(path) as GateData
+			if gate != null:
+				_check_gate(t, gate, path, gates, ids, weapon_ids)
+	_check_requires(t, gates)
+	t.check(not ContentDB.campaign_gates().is_empty(), "there is at least one campaign gate")
 	_check_default_save(t, weapon_ids)
 	_check_messages(t)
 	t.finish(self)
@@ -117,3 +125,39 @@ func _check_upgrade(t: TestUtils, u: UpgradeData, path: String,
 		t.check(u.stat in StatCalc.WEAPON_STATS, "%s: %s is a weapon stat" % [path, u.stat])
 	t.check(u.op != UpgradeData.Op.MULTIPLY or u.amount > 0.0,
 		"%s: a MULTIPLY amount is > 0" % path)
+
+
+func _check_gate(t: TestUtils, g: GateData, path: String, gates: Dictionary[StringName, GateData],
+		enemy_ids: Dictionary[StringName, String], weapon_ids: Dictionary[StringName, String]) -> void:
+	t.check(g.id != &"", "%s has an id" % path)
+	t.check(not gates.has(g.id), "%s: id %s is unique" % [path, g.id])
+	gates[g.id] = g
+	t.check(not g.fantasy_name.is_empty() and not g.real_name.is_empty(),
+		"%s has a fantasy_name and a real_name" % path)
+	t.check(g.rank in Meta.RANKS, "%s: rank %s is one of %s" % [path, g.rank, Meta.RANKS])
+	t.check(g.duration > 0.0, "%s: duration > 0" % path)
+	t.check(g.reward_stat_points >= 0, "%s: reward_stat_points >= 0" % path)
+	t.check(enemy_ids.has(g.boss_id), "%s: boss_id %s is a known enemy id" % [path, g.boss_id])
+	t.check(g.reward_skill_id == &"" or weapon_ids.has(g.reward_skill_id),
+		"%s: reward_skill_id %s is a known weapon id" % [path, g.reward_skill_id])
+	for w: WaveData in g.waves:
+		t.check(enemy_ids.has(w.enemy_id), "%s: wave enemy_id %s is a known enemy id" % [path, w.enemy_id])
+		t.check(w.spawns_per_second > 0.0, "%s: spawns_per_second > 0" % path)
+		t.check(w.end_time > w.start_time, "%s: a wave ends after it starts" % path)
+		t.check(w.max_alive >= 1, "%s: max_alive >= 1" % path)
+
+
+## Every requires names a known gate, and following requires never loops.
+func _check_requires(t: TestUtils, gates: Dictionary[StringName, GateData]) -> void:
+	for id: StringName in gates:
+		var seen: Array[StringName] = [id]
+		var next: StringName = gates[id].requires
+		while next != &"":
+			t.check(gates.has(next), "gate %s: requires %s is a known gate id" % [id, next])
+			if not gates.has(next):
+				break
+			if seen.has(next):
+				t.check(false, "gate %s: the requires chain has a cycle at %s" % [id, next])
+				break
+			seen.append(next)
+			next = gates[next].requires

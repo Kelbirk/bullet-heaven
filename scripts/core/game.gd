@@ -6,7 +6,7 @@ extends Node2D
 
 ## Emitted on every HP change and at run start, for the player's health bar.
 signal health_changed(hp: float, max_hp: float)
-## Emitted once when a run ends; state.result says why (e.g. &"death").
+## Emitted once when a run ends; state.result says why (GateRewards.RESULT_CLEAR, _DEATH, _LEAVE).
 signal run_ended(state: RunState)
 ## Emitted on every XP change and at run start, for the HUD.
 signal xp_changed(xp: float, needed: int, level: int)
@@ -14,18 +14,10 @@ signal xp_changed(xp: float, needed: int, level: int)
 ## closed when that level's upgrade is picked (or its fallback heal applied).
 signal leveled_up(level: int)
 
-## Placeholder wave schedule until gates arrive in M9 (then it comes from GateData.waves).
-const PLACEHOLDER_ENEMY_ID: StringName = &"bandit_thug"
-const PLACEHOLDER_SPAWNS_PER_SECOND: float = 1.0
-const PLACEHOLDER_MAX_ALIVE: int = 40
-const PLACEHOLDER_WAVE_END: float = 600.0
-const RESULT_DEATH: StringName = &"death"
-## Permanent stat points a death awards, so a bad run still moves the character forward
-## (docs/design.md, "Defaults to tune"; clears and leaving arrive with gates in M9).
-const DEATH_REWARD_POINTS: int = 1
-
 var run_state: RunState
-## Wave schedule used by start_run(). Tests may set it, then call start_run().
+## The gate this run plays (use_gate()); Restart replays it.
+var gate: GateData
+## Wave schedule used by start_run(): the gate's waves. Tests may set it, then call start_run().
 var schedule: Array[WaveData] = []
 ## Replaceable by tests before stepping, to run their own schedule.
 var spawner: Spawner
@@ -34,6 +26,8 @@ var weapons: WeaponSystem = WeaponSystem.new()
 var choosing_upgrade: bool = false
 ## The upgrades the open menu offers.
 var offered: Array[UpgradeData] = []
+## True while the pause menu is open; the tree is paused and step() does nothing.
+var paused_by_menu: bool = false
 
 @onready var grid: ArenaGrid = $ArenaGrid
 @onready var gems: XpManager = $XpManager
@@ -45,6 +39,7 @@ var offered: Array[UpgradeData] = []
 @onready var results_panel: ResultsPanel = $ResultsPanel
 @onready var upgrade_menu: UpgradeMenu = $UpgradeMenu
 @onready var messages: MessagePanel = $MessagePanel
+@onready var pause_menu: PauseMenu = $PauseMenu
 
 
 func _ready() -> void:
@@ -56,8 +51,21 @@ func _ready() -> void:
 	results_panel.hub_requested.connect(Meta.state.go_to_hub)
 	upgrade_menu.picked.connect(choose_upgrade)
 	leveled_up.connect(_post_level_up)
-	schedule = placeholder_waves()
+	pause_menu.toggle_requested.connect(toggle_pause)
+	pause_menu.resume_requested.connect(resume)
+	pause_menu.leave_requested.connect(leave_gate)
+	var selected: GateData = Meta.state.selected_gate()
+	if selected == null:
+		push_error("Game: no gate to play (%s)" % Meta.state.current_gate)
+		selected = GateData.new()
+	use_gate(selected)
 	start_run()
+
+
+## Plays this gate from the next start_run(): its waves become the schedule.
+func use_gate(next: GateData) -> void:
+	gate = next
+	schedule = next.waves
 
 
 func _physics_process(delta: float) -> void:
@@ -77,22 +85,25 @@ func start_run() -> void:
 	results_panel.hide()
 	messages.clear()
 	_close_upgrade_menu()
+	resume()
 	health_changed.emit(run_state.hp, run_state.max_hp)
 	_emit_xp()
 	_render()
 
 
 ## Advances the run by one fixed step. Systems are called here in order as they are added.
-## Does nothing once the run has ended or while the upgrade menu is open (tests call step()
-## directly, so pausing the tree alone would not stop them).
+## Does nothing once the run has ended or while the upgrade or pause menu is open (tests call
+## step() directly, so pausing the tree alone would not stop them).
 func step(delta: float) -> void:
-	if run_state.ended or choosing_upgrade:
+	if run_state.ended or choosing_upgrade or paused_by_menu:
 		return
 	run_state.run_time += delta
 	run_state.frame += 1
 	# 1. Input
 	player.read_input(run_state.move_speed)
-	# 2. Spawn
+	# 2. Spawn (the boss once the gate's duration is up; the waves go on by their own times)
+	if not run_state.boss_spawned and run_state.run_time >= gate.duration:
+		_spawn_boss()
 	spawner.update(delta, run_state.run_time, player.position, get_viewport_rect().size, enemies)
 	# 3. Move
 	player.move(delta)
@@ -107,6 +118,8 @@ func step(delta: float) -> void:
 	# 6. Resolve (kills first, so a run that ends this step reports them)
 	run_state.kills += enemies.remove_dead()
 	_drop_gems()
+	if run_state.boss_uid != RunState.NO_BOSS and enemies.death_uids.has(run_state.boss_uid):
+		_end_run(GateRewards.RESULT_CLEAR)
 	_resolve_contact(delta, contact)
 	# 7. Collect and 8. Level-up
 	_collect(delta)
@@ -122,7 +135,45 @@ func _resolve_contact(delta: float, contact: float) -> void:
 		return
 	health_changed.emit(run_state.hp, run_state.max_hp)
 	if run_state.is_dead():
-		_end_run(RESULT_DEATH)
+		_end_run(GateRewards.RESULT_DEATH)
+
+
+func _spawn_boss() -> void:
+	run_state.boss_spawned = true
+	var boss: EnemyData = ContentDB.enemy(gate.boss_id)
+	if boss == null:
+		push_error("Game: unknown boss id %s" % gate.boss_id)
+		return
+	var radius: float = Spawner.spawn_radius(get_viewport_rect().size)
+	var row: int = enemies.spawn(boss, spawner.ring_point(player.position, radius))
+	run_state.boss_uid = enemies.uids[row]
+	messages.post(&"boss_spawn")
+
+
+## The pause action (pause menu): opens the menu, or closes it if open. Does nothing once the
+## run has ended or while the upgrade menu is open.
+func toggle_pause() -> void:
+	if paused_by_menu:
+		resume()
+	elif not run_state.ended and not choosing_upgrade:
+		paused_by_menu = true
+		get_tree().paused = true
+		pause_menu.open()
+
+
+## Closes the pause menu and resumes the run.
+func resume() -> void:
+	if paused_by_menu:
+		get_tree().paused = false
+	paused_by_menu = false
+	pause_menu.close()
+
+
+## Leave Gate (pause menu): ends the run as a leave, which awards nothing.
+func leave_gate() -> void:
+	resume()
+	if not run_state.ended:
+		_end_run(GateRewards.RESULT_LEAVE)
 
 
 func _drop_gems() -> void:
@@ -194,10 +245,9 @@ func _end_run(result: StringName) -> void:
 	run_state.ended = true
 	run_state.result = result
 	run_state.invuln_left = 0.0
-	if result == RESULT_DEATH:
-		run_state.reward_points = DEATH_REWARD_POINTS
-		messages.post(&"defeat", { "points": run_state.reward_points })
-	Meta.state.award_points(run_state.reward_points)
+	GateRewards.settle(run_state, gate)
+	for message: Array in GateRewards.messages(run_state):
+		messages.post(message[0], message[1])
 	run_ended.emit(run_state)
 
 
@@ -215,12 +265,3 @@ func _render() -> void:
 	projectiles.queue_redraw()
 	player.queue_redraw()
 
-
-static func placeholder_waves() -> Array[WaveData]:
-	var wave: WaveData = WaveData.new()
-	wave.start_time = 0.0
-	wave.end_time = PLACEHOLDER_WAVE_END
-	wave.enemy_id = PLACEHOLDER_ENEMY_ID
-	wave.spawns_per_second = PLACEHOLDER_SPAWNS_PER_SECOND
-	wave.max_alive = PLACEHOLDER_MAX_ALIVE
-	return [wave]

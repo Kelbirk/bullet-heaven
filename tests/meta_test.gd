@@ -34,7 +34,7 @@ func _check_formulas(t: TestUtils) -> void:
 	var none: Dictionary[StringName, int] = {}
 	t.check(StatCalc.permanent_base(10.0, &"damage", none) == 10.0, "no stats means no bonus")
 	var stats: Dictionary[StringName, int] = {
-		&"might": 7, &"agility": 7, &"vitality": 7, &"intellect": 7, &"perception": 7,
+		&"might": 2, &"agility": 2, &"vitality": 2, &"intellect": 2, &"perception": 2,
 	}
 	t.check_near(StatCalc.permanent_base(10.0, &"damage", stats), 11.0, FLOAT_TOLERANCE, "Might: +5% damage per point")
 	t.check_near(StatCalc.permanent_base(1.0, &"cooldown", stats), 0.98 * 0.98, FLOAT_TOLERANCE,
@@ -117,14 +117,14 @@ func _check_death_reward(t: TestUtils, game: Game) -> void:
 	game.start_run()
 	TestUtils.disarm(game)
 	game.run_state.hp = 1.0
-	game.enemies.spawn(ContentDB.enemy(Game.PLACEHOLDER_ENEMY_ID), game.player.position)
+	game.enemies.spawn(ContentDB.enemy(TestUtils.BASIC_ENEMY_ID), game.player.position)
 	game.step(TestUtils.STEP)
 	t.check(game.run_state.ended, "the player dies")
-	t.check(game.run_state.reward_points == Game.DEATH_REWARD_POINTS, "a death earns its stat point")
-	t.check(Meta.state.unspent_points() == Game.DEATH_REWARD_POINTS, "the point is awarded")
-	t.check(SaveSystem.read(TestUtils.TEST_SAVE_PATH)["stat_points_unspent"] == Game.DEATH_REWARD_POINTS,
+	t.check(game.run_state.reward_points == GateRewards.DEATH_POINTS, "a death earns its stat point")
+	t.check(Meta.state.unspent_points() == GateRewards.DEATH_POINTS, "the point is awarded")
+	t.check(SaveSystem.read(TestUtils.TEST_SAVE_PATH)["stat_points_unspent"] == GateRewards.DEATH_POINTS,
 		"the point is saved")
-	t.check(game.results_panel.reward_label.text == ResultsPanel.REWARD_FORMAT % Game.DEATH_REWARD_POINTS,
+	t.check(game.results_panel.reward_label.text == ResultsPanel.REWARD_FORMAT % GateRewards.DEATH_POINTS,
 		"the results panel shows the point")
 	Meta.state.use_save(TestUtils.TEST_SAVE_PATH)
 
@@ -136,7 +136,7 @@ func _check_hub(t: TestUtils) -> void:
 	var window: StatusWindow = hub.status_window
 	t.check(window.plus_buttons.size() == StatCalc.PERMANENT_STATS.size(), "the status window has a + per stat")
 	t.check(window.first_enabled_button() == null, "with no points every + is disabled")
-	t.check(hub.enter_button.has_focus(), "with nothing to spend, Enter Gate has focus")
+	t.check(hub.first_open_gate_button().has_focus(), "with nothing to spend, the first open gate has focus")
 	Meta.state.award_points(1)
 	t.check(window.first_enabled_button() != null, "an awarded point enables the + buttons")
 	t.check(window.points_label.text == StatusWindow.POINTS_FORMAT % 1, "the window shows the unspent point")
@@ -158,9 +158,9 @@ func _check_scene_flow(t: TestUtils) -> void:
 	await _frames(SCENE_CHANGE_FRAMES)
 	t.check(current_scene is Hub, "go_to_hub opens the hub")
 	if current_scene is Hub:
-		(current_scene as Hub).enter_button.pressed.emit()
+		(current_scene as Hub).first_open_gate_button().pressed.emit()
 		await _frames(SCENE_CHANGE_FRAMES)
-	t.check(current_scene is Game, "Enter Gate starts a run")
+	t.check(current_scene is Game, "a gate button starts a run")
 	if current_scene is Game:
 		(current_scene as Game).results_panel.hub_button.pressed.emit()
 		await _frames(SCENE_CHANGE_FRAMES)

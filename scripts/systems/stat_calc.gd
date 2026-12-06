@@ -28,10 +28,10 @@ const CEILINGS: Dictionary[StringName, float] = { &"crit_chance": 1.0 }
 const PERMANENT_STATS: Array[StringName] = [
 	&"might", &"agility", &"vitality", &"intellect", &"perception",
 ]
-## Every permanent stat starts here; only points above it give bonuses.
-const STAT_START: int = 5
+## Every permanent stat starts here; each point above it gives its bonus.
+const STAT_START: int = 0
 ## Most points that can be spent on one stat, so a stat tops out at STAT_START + this.
-const MAX_POINTS_PER_STAT: int = 5
+const MAX_POINTS_PER_STAT: int = 10
 ## Bonuses per point above STAT_START (defaults to tune).
 const MIGHT_DAMAGE_PER_POINT: float = 0.05
 const AGILITY_COOLDOWN_FACTOR: float = 0.98

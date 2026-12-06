@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="GateData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/gate_data.gd" id="1_gate"]
+[ext_resource type="Script" path="res://scripts/resources/wave_data.gd" id="2_wave"]
+
+[sub_resource type="Resource" id="Resource_thugs"]
+script = ExtResource("2_wave")
+start_time = 0.0
+end_time = 600.0
+enemy_id = &"bandit_thug"
+spawns_per_second = 1.0
+max_alive = 40
+
+[resource]
+script = ExtResource("1_gate")
+id = &"bandit_camp_e"
+fantasy_name = "[Placeholder] E-Rank Gate: Bandit Camp"
+real_name = "[Placeholder] Thieves' Hideout"
+rank = &"E"
+duration = 120.0
+waves = Array[ExtResource("2_wave")]([SubResource("Resource_thugs")])
+boss_id = &"bandit_chief"
+reward_stat_points = 3

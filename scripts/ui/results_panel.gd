@@ -1,8 +1,9 @@
 class_name ResultsPanel
 extends CanvasLayer
-## End-of-run panel (docs/design.md, "Defaults to tune"). Shows defeat, time survived, kills,
-## stat points earned, Restart and Return to Hub; M9 adds clears. A plain node in main.tscn that builds its own
-## controls, and keeps working while the tree is paused.
+## End-of-run panel (docs/design.md, "Defaults to tune"). Shows how the run ended (clear, defeat
+## or left), time, kills, stat points earned, a skill unlocked by a first clear, Restart (the same
+## gate) and Return to Hub. A plain node in main.tscn that builds its own controls, and keeps
+## working while the tree is paused.
 
 signal restart_requested
 signal hub_requested
@@ -12,6 +13,11 @@ const KILLS_FORMAT: String = "Kills: %d"
 const REWARD_FORMAT: String = "Stat points: +%d"
 const RESTART_TEXT: String = "Restart"
 const HUB_TEXT: String = "Return to Hub"
+## Title message id per result.
+const TITLE_IDS: Dictionary[StringName, StringName] = {
+	GateRewards.RESULT_CLEAR: &"results_clear", GateRewards.RESULT_DEATH: &"results_defeat",
+	GateRewards.RESULT_LEAVE: &"results_left",
+}
 const SECONDS_PER_MINUTE: int = 60
 const PANEL_MIN_SIZE: Vector2 = Vector2(320.0, 160.0)
 const DIM_COLOR: Color = Color(0.0, 0.0, 0.0, 0.5)
@@ -20,6 +26,7 @@ var title_label: Label
 var time_label: Label
 var kills_label: Label
 var reward_label: Label
+var skill_label: Label
 var restart_button: Button
 var hub_button: Button
 
@@ -32,12 +39,16 @@ func _ready() -> void:
 
 ## Shows the panel for a run that just ended and focuses Restart (Enter, Space or gamepad A).
 func show_result(state: RunState) -> void:
-	title_label.text = SystemMessages.text(&"results_defeat")
+	title_label.text = SystemMessages.text(TITLE_IDS.get(state.result, &"results_defeat"))
 	var minutes: int = floori(state.run_time / SECONDS_PER_MINUTE)
 	var seconds: int = floori(state.run_time) % SECONDS_PER_MINUTE
 	time_label.text = TIME_FORMAT % [minutes, seconds]
 	kills_label.text = KILLS_FORMAT % state.kills
 	reward_label.text = REWARD_FORMAT % state.reward_points
+	var skill: WeaponData = ContentDB.weapon(state.unlocked_skill)
+	skill_label.visible = skill != null
+	if skill != null:
+		skill_label.text = SystemMessages.text(&"results_skill", { "skill": Meta.state.display_name(skill) })
 	show()
 	restart_button.grab_focus()
 
@@ -60,6 +71,7 @@ func _build() -> void:
 	time_label = _label(rows)
 	kills_label = _label(rows)
 	reward_label = _label(rows)
+	skill_label = _label(rows)
 	restart_button = _button(rows, RESTART_TEXT, _on_restart_pressed)
 	hub_button = _button(rows, HUB_TEXT, _on_hub_pressed)
 

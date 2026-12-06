@@ -23,7 +23,7 @@ func _initialize() -> void:
 	var data: EnemyData = ContentDB.enemy(TEST_ENEMY_ID)
 	t.check(data != null, "ContentDB finds test_enemy by id")
 	t.check(ContentDB.enemy(&"no_such_enemy") == null, "ContentDB returns null for unknown ids")
-	t.check(ContentDB.enemy(Game.PLACEHOLDER_ENEMY_ID) != null, "the placeholder wave's enemy exists")
+	t.check(ContentDB.enemy(TestUtils.BASIC_ENEMY_ID) != null, "the basic enemy exists")
 	if data != null:
 		_check_spawn_and_cap(t)
 		_check_close_in(t)

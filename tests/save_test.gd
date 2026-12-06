@@ -1,13 +1,14 @@
 extends SceneTree
 ## M7 checks for the save file (docs/design.md, "Permanent progress"): a save loads back exactly
-## as written, missing keys get their defaults, bad values are fixed, and a missing or corrupt
-## file gives the defaults without losing the corrupt one.
+## as written, missing keys get their defaults, bad values are fixed, a missing or corrupt
+## file gives the defaults without losing the corrupt one, and (M9) a version 1 save's stats
+## move from the old start of 5 to the new start of 0.
 ## Run: godot --headless --path . --script tests/save_test.gd
 
 const PATH: String = "user://save_test.json"
 ## Stats above StatCalc.stat_max() are clamped to it.
 const OVER_CAP: int = 99
-const UNDER_START: int = 2
+const UNDER_START: int = -3
 const SAVED_MIGHT: int = 7
 
 
@@ -16,6 +17,7 @@ func _initialize() -> void:
 	_check_round_trip(t)
 	_check_missing_keys(t)
 	_check_bad_values(t)
+	_check_v1_migration(t)
 	_check_missing_file(t)
 	_check_corrupt_file(t)
 	_remove(PATH)
@@ -38,7 +40,7 @@ func _check_round_trip(t: TestUtils) -> void:
 
 
 func _check_missing_keys(t: TestUtils) -> void:
-	_write_text(JSON.stringify({ "version": 1, "stats": { "might": SAVED_MIGHT } }))
+	_write_text(JSON.stringify({ "version": SaveSystem.VERSION, "stats": { "might": SAVED_MIGHT } }))
 	var loaded: Dictionary = SaveSystem.read(PATH)
 	t.check(loaded["stats"]["might"] == SAVED_MIGHT, "a saved stat survives")
 	t.check(loaded["stats"]["agility"] == StatCalc.STAT_START, "a missing stat gets its start value")
@@ -62,6 +64,18 @@ func _check_bad_values(t: TestUtils) -> void:
 	t.check(loaded["stats"]["vitality"] == StatCalc.STAT_START, "a stat that is not a number gets its start value")
 	t.check(loaded["unlocked_skills"] == ["magic_bolt"], "skill lists drop duplicates and non-text entries")
 	t.check(loaded["flags"] == {}, "flags that are not an object get the default")
+
+
+## Version 1 stats counted from 5; each keeps its spent points over the new start.
+func _check_v1_migration(t: TestUtils) -> void:
+	var v1_might: int = SaveSystem.V1_STAT_START + 2
+	_write_text(JSON.stringify({ "version": 1, "stats": { "might": v1_might,
+		"agility": SaveSystem.V1_STAT_START } }))
+	var loaded: Dictionary = SaveSystem.read(PATH)
+	t.check(loaded["version"] == SaveSystem.VERSION, "a version 1 save loads as the current version")
+	t.check(loaded["stats"]["might"] == StatCalc.STAT_START + 2, "a version 1 stat keeps its spent points")
+	t.check(loaded["stats"]["agility"] == StatCalc.STAT_START, "an unspent version 1 stat is at the start value")
+	t.check(loaded["stats"]["vitality"] == StatCalc.STAT_START, "a missing version 1 stat is at the start value")
 
 
 func _check_missing_file(t: TestUtils) -> void:

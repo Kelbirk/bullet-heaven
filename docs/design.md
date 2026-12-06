@@ -84,7 +84,7 @@ Intellect
 XP gain and skill area
 Perception
 Pickup radius and critical chance
-Every stat starts at 5 and takes at most 5 points, so it tops out at 10 (StatCalc.MAX_POINTS_PER_STAT). Each point above 5 gives (defaults to tune):
+Every stat starts at 0 and takes at most 10 points (StatCalc.MAX_POINTS_PER_STAT), so it tops out at 10. Each point gives (defaults to tune):
 • Might: +5% skill damage.
 • Agility: −2% cooldown, applied multiplicatively (0.98 ^ points).
 • Vitality: +10 max HP and +0.1 HP per second regeneration.
@@ -135,7 +135,7 @@ Scenes (the only .tscn files)
 Scene
 Purpose
 main.tscn
-Gate run root: camera, managers, HUD, upgrade menu, System messages, pause menu, results panel. Pause menu, results panel and message panel are plain nodes in this scene with their own scripts, not separate scenes.
+Gate run root: camera, managers, HUD, upgrade menu, System messages, pause menu (Resume, Leave Gate; arrives in M9, polished in M13), results panel. Pause menu, results panel and message panel are plain nodes in this scene with their own scripts, not separate scenes.
 player.tscn
 Player node (a Node2D with a radius; no physics body, since collision is distance checks), weapon holder, health bar under the character
 hud.tscn
@@ -154,7 +154,7 @@ res://  (the repository root)
     weapons/        one .tres per weapon (skills in the story)
     enemies/        one .tres per enemy type
     upgrades/       one .tres per upgrade
-    gates/          one .tres per gate (rank, waves, boss, rewards)
+    gates/          one .tres per gate (rank, waves, boss, rewards); listed in the hub's gate select
     story/          characters.json, chapter_01.json, chapter_02.json, ...,
                     story_config.json (start_scene), system_messages.json (message templates)
   scripts/
@@ -164,7 +164,8 @@ res://  (the repository root)
                     xp_manager.gd, upgrade_manager.gd, weapon_system.gd,
                     story_manager.gd, system_messages.gd,
                     spatial_hash.gd, content_db.gd (id lookup at startup),
-                    stat_calc.gd (effective-stat formulas), enemy_behaviors.gd
+                    stat_calc.gd (effective-stat formulas), enemy_behaviors.gd,
+                    gate_rewards.gd (what a clear, death or leave awards)
     entities/       player.gd, health_bar.gd
     core/           game.gd, run_state.gd, meta_state.gd, save_system.gd
     ui/             hud.gd, upgrade_menu.gd, status_window.gd, hub.gd, dialogue.gd,
@@ -172,7 +173,8 @@ res://  (the repository root)
   scenes/           the six scenes above
   tests/            smoke_test.gd, story_test.gd, validate_data.gd, bench.gd,
                     test_utils.gd, run_all.sh
-    data/           test_gate.tres, test_enemy.tres (test-only content, never shown in gate select)
+    data/           test_gate.tres, test_gate_locked.tres, test_boss.tres, test_enemy.tres, ...
+                    (test-only content, never shown in gate select)
 
 user://save.json    the save file, written outside the project folder
 Enemies, projectiles, and XP gems have no scenes. They are rows in manager arrays (next section).
@@ -250,7 +252,7 @@ class_name GateData extends Resource
 @export var fantasy_name: String        # e.g. "E-Rank Gate: The Hollow Cellar"
 @export var real_name: String           # shown after the reveal
 @export var rank: StringName = &"E"     # E, D, C, B, A, S
-@export var duration: float = 600.0     # seconds of waves before the boss spawns
+@export var duration: float = 600.0     # seconds before the boss spawns; waves keep their own times
 @export var waves: Array[WaveData] = []
 @export var boss_id: StringName         # an EnemyData id
 @export var scripted_loss: bool = false # the run always ends in defeat
@@ -262,16 +264,16 @@ class_name GateData extends Resource
 @export var requires: StringName        # gate that must be cleared first, or empty
 Permanent progress (saved to user://save.json)
 {
-  "version": 1,
+  "version": 2,
   "rank": "E",
   "stat_points_unspent": 0,
-  "stats": { "might": 5, "agility": 5, "vitality": 5, "intellect": 5, "perception": 5 },
+  "stats": { "might": 0, "agility": 0, "vitality": 0, "intellect": 0, "perception": 0 },
   "unlocked_skills": ["magic_bolt"],
   "cleared_gates": [],
   "seen_scenes": [],
   "flags": {}
 }
-On load, any key missing from the file is filled from these defaults. version is kept for future migrations.
+On load, any key missing from the file is filled from these defaults. version drives migrations: version 1 saves counted stats from 5, so loading one subtracts 5 from each stat.
 Story (data/story/chapter_01.json and characters.json)
 {
   "id": "ch01_awakening",
@@ -315,7 +317,7 @@ Defaults to tune
 • A gem that comes within the pickup radius (base 80 px) is magnetized and flies to the player from then on, faster than the player moves, even if the player walks away.
 • HUD layout: run timer (mm:ss) top center, XP bar along the bottom in the center third with the level label to its left. The health bar is not in the HUD: it is a thin bar drawn just under the player, as wide as the character, and it does not blink with the player's invulnerability.
 • The upgrade menu offers 3 distinct upgrades, picked by weight from those not at max_stacks.
-• A gate's waves run for its duration, then the boss spawns. Waves stop when the boss spawns; enemies already alive stay, and the timer keeps counting. The run ends when the boss dies (a clear), the player dies (a fail), or the player leaves from the pause menu (a fail that awards nothing). A scripted_loss gate is different: its champions cannot be killed, and it always ends in defeat, at death or when the timer runs out, followed by its loss_chapter.
+• A gate's waves run for its duration, then the boss spawns. The bandit-camp gate's duration is 120 s for now, while the early slices are tested and tuned; M12 sets its full wave list and length. Waves keep spawning after the boss spawns, each until its own end_time (the bandit camp's run to 600 s), and the timer keeps counting. The run ends when the boss dies (a clear), the player dies (a fail), or the player leaves from the pause menu (a fail that awards nothing). A scripted_loss gate is different: its champions cannot be killed, and it always ends in defeat, at death or when the timer runs out, followed by its loss_chapter.
 • Every run ends on a results panel with time, kills, and rewards. A first clear awards the gate's stat points, its skill unlock, and its outro scene. A repeat clear awards 1 stat point. A fail by death awards 1 stat point, so a bad run still moves the character forward. Leaving awards 0, so quitting cannot be used to farm points.
 • Level-ups, boss spawns, and results post short System messages to a corner queue (at most 4 on screen, the rest wait in order). They never pause play and never time out. Status updates (stat changes, boss warnings, results, later quests) stay until the player dismisses the oldest with the dismiss_message action (F, gamepad Y), which also works while the tree is paused. Level-up messages ignore that action and close when that level's upgrade is picked (or its fallback heal applies). Only the upgrade menu and the pause menu pause the tree. The message panel, menus and results panel use PROCESS_MODE_ALWAYS so they keep working while paused.
 • Damage numbers are another array of rows (position, value, age) drawn in one batch, like enemies.
@@ -404,5 +406,5 @@ Build in seven vertical slices, in this order. Each slice is committed, playtest
     M11 Orbit and pulse weapons, their upgrades, grants_weapon cards.
     M12 4 enemy behaviors, hostile projectiles, the full bandit-camp wave list and boss; scripted 600 s headless run.
 7.  Scale and polish. Enemy counts up to the performance ceiling, hit flashes, screen shake, damage numbers, pause menu, results panel, restart. Done when bench.gd passes and you confirm 60 FPS with 150 enemies in your own playtest, and that fights still read clearly.
-    M13 Benchmark, hit flash, screen shake, damage numbers, pause menu.
+    M13 Benchmark, hit flash, screen shake, damage numbers, pause menu polish (the minimal menu with Resume and Leave Gate arrives in M9).
 After the first playable. Act 2 adds rebellion and monster gates, with the filter glitches. Act 3 adds the orc invasion, the scripted-loss gate, and the reveal cutscene. Act 4 adds the allied field base, missions with real names, and the final gates. Build the perception filter (dual names and looks, and truth_revealed) before Act 3, because the reveal depends on it.

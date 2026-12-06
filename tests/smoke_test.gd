@@ -7,7 +7,7 @@ const BOOT_FRAMES: int = 120
 const MOVE_FRAMES: int = 60
 ## Allowed error in pixels for movement after MOVE_FRAMES steps.
 const MOVE_TOLERANCE: float = 0.5
-## Long enough for the placeholder wave to reach its cap (40 at 1/s), with the player moving.
+## Long enough for the first gate's wave to reach its cap (40 at 1/s), with the player moving.
 const WAVE_FRAMES: int = 60 * 50
 ## Invulnerability given for the wave check: longer than WAVE_FRAMES.
 const WAVE_INVULN_SECONDS: float = 1000.0
@@ -74,7 +74,7 @@ func _check_movement(t: TestUtils, game: Game) -> void:
 
 func _check_contact(t: TestUtils, game: Game) -> void:
 	t.check(game.run_state.hp == game.run_state.max_hp, "no damage before any enemy touches")
-	var thug: EnemyData = ContentDB.enemy(Game.PLACEHOLDER_ENEMY_ID)
+	var thug: EnemyData = ContentDB.enemy(TestUtils.BASIC_ENEMY_ID)
 	game.enemies.spawn(thug, game.player.position)
 	game.step(TestUtils.STEP)
 	t.check_near(game.run_state.hp, game.run_state.max_hp - thug.contact_damage, 0.001,
@@ -95,7 +95,7 @@ func _check_enemies(t: TestUtils, game: Game) -> void:
 		game.step(TestUtils.STEP)
 		peak = maxi(peak, game.enemies.count())
 	TestUtils.release_all()
-	t.check(peak == Game.PLACEHOLDER_MAX_ALIVE,
+	t.check(peak == game.gate.waves[0].max_alive,
 		"enemy count reaches the wave cap and never exceeds it (peak %d)" % peak)
 	# Recycling runs before the player moves, so allow one step of player movement past the ring.
 	var limit: float = Spawner.spawn_radius(game.get_viewport_rect().size) + Spawner.RECYCLE_MARGIN \

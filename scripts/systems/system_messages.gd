@@ -20,12 +20,16 @@ const TEXT_KEY: String = "text"
 const CLOSES_ON_KEY: String = "closes_on"
 ## Pop-ups: posted to the queue, so they use the bracketed System style.
 const POPUP_IDS: Array[StringName] = [
-	&"level_up", &"boss_spawn", &"gate_cleared", &"defeat", &"stat_up",
+	&"level_up", &"boss_spawn", &"gate_cleared", &"defeat", &"stat_up", &"skill_unlocked",
+	&"rank_up", &"gate_left",
 ]
 ## Every id the code asks for; validate_data.gd checks each exists in the JSON.
 const REQUIRED_IDS: Array[StringName] = [
-	&"level_up", &"boss_spawn", &"gate_cleared", &"defeat", &"stat_up",
-	&"status_title", &"upgrade_title", &"results_defeat", &"enter_gate",
+	&"level_up", &"boss_spawn", &"gate_cleared", &"defeat", &"stat_up", &"skill_unlocked",
+	&"rank_up", &"gate_left",
+	&"status_title", &"upgrade_title", &"results_defeat", &"results_clear", &"results_left",
+	&"results_skill", &"pause_title", &"resume", &"leave_gate", &"gate_select_title",
+	&"gate_entry", &"gate_status_cleared", &"gate_status_locked",
 	&"dismiss_hint", &"more_waiting",
 ]
 

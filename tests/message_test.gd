@@ -133,11 +133,11 @@ func _check_fallback_closes(t: TestUtils, game: Game) -> void:
 func _check_defeat_message(t: TestUtils, game: Game) -> void:
 	_fresh(game)
 	game.run_state.hp = 1.0
-	game.enemies.spawn(ContentDB.enemy(Game.PLACEHOLDER_ENEMY_ID), game.player.position)
+	game.enemies.spawn(ContentDB.enemy(TestUtils.BASIC_ENEMY_ID), game.player.position)
 	game.step(TestUtils.STEP)
 	t.check(game.run_state.ended, "the player dies")
 	t.check(game.messages.queue.shown()
-		== [SystemMessages.text(&"defeat", { "points": Game.DEATH_REWARD_POINTS })],
+		== [SystemMessages.text(&"defeat", { "points": GateRewards.DEATH_POINTS })],
 		"a death posts the defeat message with its points")
 	game.start_run()
 	t.check(game.messages.queue.shown().is_empty(), "a restart clears the messages")

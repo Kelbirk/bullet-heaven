@@ -5,7 +5,10 @@ extends Object
 ## into a well-formed save, so a missing key gets its default and a bad value never loads.
 
 const DEFAULT_PATH: String = "user://save.json"
-const VERSION: int = 1
+## 2: permanent stats start at 0 instead of 5 (version 1 saves are migrated on load).
+const VERSION: int = 2
+## Where every permanent stat started in version 1 saves.
+const V1_STAT_START: int = 5
 const START_RANK: String = "E"
 const START_SKILL: String = "magic_bolt"
 const JSON_INDENT: String = "\t"
@@ -56,9 +59,12 @@ static func read(path: String = DEFAULT_PATH) -> Dictionary:
 
 ## A well-formed save built from raw: every default key present with the right type, numbers
 ## as ints, stats kept between STAT_START and StatCalc.stat_max(), no negative point count, and
-## unknown keys dropped.
+## unknown keys dropped. Older versions are migrated first; a save without a version counts as
+## the current one.
 static func normalize(raw: Dictionary) -> Dictionary:
 	var out: Dictionary = defaults()
+	var stat_offset: int = V1_STAT_START - StatCalc.STAT_START \
+		if _int(raw.get("version"), VERSION) < VERSION else 0
 	var rank: Variant = raw.get("rank")
 	if rank is String:
 		out["rank"] = rank
@@ -67,7 +73,7 @@ static func normalize(raw: Dictionary) -> Dictionary:
 	if raw_stats is Dictionary:
 		var stats: Dictionary = out["stats"]
 		for stat: String in stats:
-			var value: int = _int(raw_stats.get(stat), StatCalc.STAT_START)
+			var value: int = _int(raw_stats.get(stat), StatCalc.STAT_START + stat_offset) - stat_offset
 			stats[stat] = clampi(value, StatCalc.STAT_START, StatCalc.stat_max())
 	for key: String in ["unlocked_skills", "cleared_gates", "seen_scenes"]:
 		var list: Variant = raw.get(key)
