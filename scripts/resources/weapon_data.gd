@@ -1,7 +1,7 @@
 class_name WeaponData
 extends Resource
 ## One weapon, a "skill" in the story (docs/design.md, "Data format"). One .tres per weapon
-## in data/weapons/. Only PROJECTILE has code so far; ORBIT and PULSE arrive in M11.
+## in data/weapons/. Only PROJECTILE has code so far; ORBIT and PULSE arrive in M12.
 
 enum Kind { PROJECTILE, ORBIT, PULSE }
 

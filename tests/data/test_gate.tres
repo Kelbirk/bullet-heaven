@@ -22,3 +22,5 @@ waves = Array[ExtResource("2_twave")]([SubResource("Resource_test_wave")])
 boss_id = &"test_boss"
 reward_stat_points = 3
 reward_skill_id = &"test_weapon"
+intro_chapter = &"test_intro"
+outro_chapter = &"test_outro"

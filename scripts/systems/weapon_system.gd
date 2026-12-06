@@ -13,7 +13,7 @@ func fire(delta: float, state: RunState, origin: Vector2, facing: Vector2,
 	for w: int in state.weapons.size():
 		var data: WeaponData = state.weapon_stats.get(state.weapons[w], null)
 		if data == null or data.kind != WeaponData.Kind.PROJECTILE:
-			continue  # validate_data.gd reports unknown ids; other kinds arrive in M11
+			continue  # validate_data.gd reports unknown ids; other kinds arrive in M12
 		state.weapon_cooldowns[w] -= delta
 		if state.weapon_cooldowns[w] > 0.0:
 			continue

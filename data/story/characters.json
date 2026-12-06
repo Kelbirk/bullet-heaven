@@ -1,0 +1,9 @@
+{
+	"characters": [
+		{ "id": "narrator", "display_name": "[Placeholder] Narrator", "color": "#8a8f99" },
+		{ "id": "system", "display_name": "[Placeholder] System", "color": "#4aa3ff" },
+		{ "id": "protagonist", "display_name": "[Placeholder] Protagonist", "color": "#e8c15a" },
+		{ "id": "king", "display_name": "[Placeholder] King", "color": "#b04ad0" },
+		{ "id": "instructor", "display_name": "[Placeholder] Instructor", "color": "#5ab26a" }
+	]
+}

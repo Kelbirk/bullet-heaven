@@ -2,7 +2,7 @@ class_name ProjectileManager
 extends Node2D
 ## Every player projectile as a row in parallel arrays, drawn in one _draw() (docs/design.md,
 ## "Core architecture"). Rows are removed by moving the last row into the gap.
-## Hostile shots (M12) will go through here too, with a flag.
+## Hostile shots (M13) will go through here too, with a flag.
 
 ## Hard cap on live projectiles; shots past it are dropped.
 const MAX_PROJECTILES: int = 512

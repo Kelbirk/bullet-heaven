@@ -31,6 +31,8 @@ const REQUIRED_IDS: Array[StringName] = [
 	&"results_skill", &"pause_title", &"resume", &"leave_gate", &"gate_select_title",
 	&"gate_entry", &"gate_status_cleared", &"gate_status_locked",
 	&"dismiss_hint", &"more_waiting",
+	&"game_title", &"new_game", &"continue", &"confirm_overwrite", &"confirm_yes", &"confirm_no",
+	&"dialogue_next", &"dialogue_skip",
 ]
 
 

@@ -1,0 +1,33 @@
+{
+	"id": "ch01_awakening",
+	"scenes": [
+		{
+			"id": "prologue",
+			"lines": [
+				{ "speaker": "narrator", "text": "[Placeholder] Prologue line 1." },
+				{ "speaker": "protagonist", "text": "[Placeholder] Prologue line 2." },
+				{ "speaker": "king", "text": "[Placeholder] Prologue line 3." },
+				{ "speaker": "system", "text": "[Placeholder] Prologue line 4." }
+			],
+			"sets_flags": ["saw_status_window"]
+		},
+		{
+			"id": "ch01_intro",
+			"lines": [
+				{ "speaker": "instructor", "text": "[Placeholder] Chapter 1 intro line 1." },
+				{ "speaker": "protagonist", "text": "[Placeholder] Chapter 1 intro line 2." },
+				{ "speaker": "instructor", "text": "[Placeholder] Chapter 1 intro line 3." }
+			],
+			"sets_flags": []
+		},
+		{
+			"id": "ch01_outro",
+			"lines": [
+				{ "speaker": "king", "text": "[Placeholder] Chapter 1 outro line 1." },
+				{ "speaker": "protagonist", "text": "[Placeholder] Chapter 1 outro line 2." },
+				{ "speaker": "narrator", "text": "[Placeholder] Chapter 1 outro line 3." }
+			],
+			"sets_flags": ["ch01_complete"]
+		}
+	]
+}

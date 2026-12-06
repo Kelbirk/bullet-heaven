@@ -1,7 +1,7 @@
 extends SceneTree
 ## Data validation (docs/design.md, "Testing"): covers data/ and tests/data/.
 ## Grows as content types arrive; M2 checks enemies, M4 weapons, M6 upgrades, M7 the save,
-## M8 the System message templates, M9 gates.
+## M8 the System message templates, M9 gates, M10 story scenes and characters.
 ## Run: godot --headless --path . --script tests/validate_data.gd
 
 const ENEMY_DIRS: PackedStringArray = ["res://data/enemies/", "res://tests/data/"]
@@ -9,6 +9,8 @@ const WEAPON_DIRS: PackedStringArray = ["res://data/weapons/", "res://tests/data
 ## Scratch file for the default-save round trip.
 const SAVE_CHECK_PATH: String = "user://validate_save.json"
 const GATE_DIRS: PackedStringArray = ["res://data/gates/", "res://tests/data/"]
+## Story scenes beyond data/story/ (which StoryManager always loads).
+const TEST_STORY_DIR: String = "res://tests/data/story/"
 const UPGRADE_DIRS: PackedStringArray = [
 	"res://data/upgrades/", "res://tests/data/", "res://tests/data/upgrades/",
 ]
@@ -43,6 +45,8 @@ func _initialize() -> void:
 			if gate != null:
 				_check_gate(t, gate, path, gates, ids, weapon_ids)
 	_check_requires(t, gates)
+	_check_story(t)
+	_check_gate_scenes(t, gates)
 	t.check(not ContentDB.campaign_gates().is_empty(), "there is at least one campaign gate")
 	_check_default_save(t, weapon_ids)
 	_check_messages(t)
@@ -145,6 +149,38 @@ func _check_gate(t: TestUtils, g: GateData, path: String, gates: Dictionary[Stri
 		t.check(w.spawns_per_second > 0.0, "%s: spawns_per_second > 0" % path)
 		t.check(w.end_time > w.start_time, "%s: a wave ends after it starts" % path)
 		t.check(w.max_alive >= 1, "%s: max_alive >= 1" % path)
+
+
+## Story files parse cleanly, scene ids are unique (StoryManager reports repeats as problems),
+## start_scene exists, every scene has lines, every speaker is a character, and every character
+## has a name and a valid color.
+func _check_story(t: TestUtils) -> void:
+	StoryManager.ensure_loaded()
+	t.check(not StoryManager.chapter_paths(StoryManager.STORY_DIR).is_empty(), "there is at least one chapter file")
+	StoryManager.load_dir(TEST_STORY_DIR)
+	for problem: String in StoryManager.problems:
+		t.check(false, "story data: " + problem)
+	t.check(StoryManager.has_scene(StoryManager.start_scene()),
+		"%s: start_scene %s exists" % [StoryManager.CONFIG_PATH, StoryManager.start_scene()])
+	for id: StringName in StoryManager.scenes:
+		var s: StoryManager.Scene = StoryManager.scenes[id]
+		t.check(not s.lines.is_empty(), "%s: scene %s has at least one line" % [s.source, id])
+		for line: StoryManager.Line in s.lines:
+			t.check(StoryManager.character(line.speaker) != null,
+				"%s: scene %s speaker %s is in characters.json" % [s.source, id, line.speaker])
+			t.check(not line.text.is_empty(), "%s: scene %s has no empty lines" % [s.source, id])
+	for id: StringName in StoryManager.characters:
+		t.check(not StoryManager.characters[id].display_name.is_empty(), "character %s has a display_name" % id)
+
+
+## Every scene id a gate names exists.
+func _check_gate_scenes(t: TestUtils, gates: Dictionary[StringName, GateData]) -> void:
+	for id: StringName in gates:
+		var g: GateData = gates[id]
+		for scene_id: StringName in [g.intro_chapter, g.outro_chapter, g.loss_chapter]:
+			t.check(scene_id == &"" or StoryManager.has_scene(scene_id),
+				"gate %s: scene %s exists" % [id, scene_id])
+		t.check(not g.scripted_loss or g.loss_chapter != &"", "gate %s: a scripted loss has a loss_chapter" % id)
 
 
 ## Every requires names a known gate, and following requires never loops.

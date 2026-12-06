@@ -1,0 +1,22 @@
+{
+	"id": "test_chapter",
+	"scenes": [
+		{
+			"id": "test_intro",
+			"lines": [
+				{ "speaker": "instructor", "text": "Test intro line 1." },
+				{ "speaker": "protagonist", "text": "Test intro line 2." }
+			],
+			"sets_flags": ["test_intro_flag"]
+		},
+		{
+			"id": "test_outro",
+			"lines": [
+				{ "speaker": "king", "text": "Test outro line 1." },
+				{ "speaker": "narrator", "text": "Test outro line 2." },
+				{ "speaker": "protagonist", "text": "Test outro line 3." }
+			],
+			"sets_flags": ["test_outro_flag", "test_second_flag"]
+		}
+	]
+}

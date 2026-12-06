@@ -24,5 +24,13 @@
 	"gate_select_title": "[Gate Select]",
 	"gate_entry": "Rank {rank}  {name}{status}",
 	"gate_status_cleared": "  (Cleared)",
-	"gate_status_locked": "  (Locked)"
+	"gate_status_locked": "  (Locked)",
+	"game_title": "[Placeholder] Bullet Heaven",
+	"new_game": "New Game",
+	"continue": "Continue",
+	"confirm_overwrite": "[Warning] Overwrite the current save? All progress will be lost.",
+	"confirm_yes": "Overwrite",
+	"confirm_no": "Cancel",
+	"dialogue_next": "Next",
+	"dialogue_skip": "Skip"
 }

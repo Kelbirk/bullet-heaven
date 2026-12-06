@@ -130,6 +130,7 @@ func _check_death_reward(t: TestUtils, game: Game) -> void:
 
 
 func _check_hub(t: TestUtils) -> void:
+	TestUtils.skip_opening()
 	var hub: Hub = (load(HUB_SCENE) as PackedScene).instantiate() as Hub
 	root.add_child(hub)
 	await process_frame
@@ -154,11 +155,15 @@ func _check_hub(t: TestUtils) -> void:
 
 
 func _check_scene_flow(t: TestUtils) -> void:
+	TestUtils.skip_opening()
 	Meta.state.go_to_hub()
 	await _frames(SCENE_CHANGE_FRAMES)
 	t.check(current_scene is Hub, "go_to_hub opens the hub")
 	if current_scene is Hub:
-		(current_scene as Hub).first_open_gate_button().pressed.emit()
+		var hub: Hub = current_scene
+		hub.first_open_gate_button().pressed.emit()
+		t.check(hub.dialogue.is_playing(), "a gate with an unseen intro plays it first")
+		hub.dialogue.skip()
 		await _frames(SCENE_CHANGE_FRAMES)
 	t.check(current_scene is Game, "a gate button starts a run")
 	if current_scene is Game:

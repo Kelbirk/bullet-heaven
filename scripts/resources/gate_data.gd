@@ -22,9 +22,9 @@ extends Resource
 @export var reward_stat_points: int = 3
 ## Weapon unlocked on first clear, or empty.
 @export var reward_skill_id: StringName
-## Story scene before the run, or empty (played from M10).
+## Story scene played over the hub before the run while unseen, or empty.
 @export var intro_chapter: StringName
-## Story scene after the first clear, or empty (played from M10).
+## Story scene played in the hub after the first clear (once), or empty.
 @export var outro_chapter: StringName
 ## Gate that must be cleared first, or empty.
 @export var requires: StringName

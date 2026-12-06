@@ -74,6 +74,13 @@ static func step_game(game: Game, frames: int) -> void:
 		game.step(STEP)
 
 
+## For tests that are not about the story: the title counts as shown and the start scene as
+## seen, so a hub opens straight onto its own controls.
+static func skip_opening() -> void:
+	Meta.state.title_shown = true
+	Meta.state.finish_scene(StoryManager.start_scene())
+
+
 ## Takes every weapon away from the current run, for tests of enemies or contact damage
 ## that must not be shot. start_run() gives the starting weapon back.
 static func disarm(game: Game) -> void:

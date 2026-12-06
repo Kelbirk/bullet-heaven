@@ -1,7 +1,7 @@
 class_name Meta
 extends Node
-## Permanent progress (docs/design.md, "Tech baseline"): the save, display-name lookup and scene
-## changes. The only autoload (named MetaState), and the only code that talks to save_system.gd.
+## Permanent progress (docs/design.md, "Tech baseline"): the save, story progress, display-name
+## lookup and scene changes (only hub ↔ run: story scenes play over the hub). The only autoload (named MetaState), and the only code that talks to save_system.gd.
 ## It saves after every change. A run copies stats_snapshot() at its start and never writes back.
 ## Reach it as Meta.state, not by the autoload name: under `godot --script` (every test) scripts
 ## compile before autoload names exist, so a script naming MetaState fails to compile there.
@@ -24,6 +24,8 @@ var save_path: String = SaveSystem.DEFAULT_PATH
 var data: Dictionary = SaveSystem.defaults()
 ## The gate the next run plays (go_to_gate()); empty means the first campaign gate.
 var current_gate: StringName = &""
+## Whether the title panel was already shown this session (it shows on the first hub visit).
+var title_shown: bool = false
 
 
 func _init() -> void:
@@ -52,6 +54,18 @@ func use_save(path: String) -> void:
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(path)
 	load_save()
+
+
+## Whether a save file exists (the title's Continue, and New Game's overwrite confirm).
+func has_save() -> bool:
+	return FileAccess.file_exists(save_path)
+
+
+## Starts over: the save becomes the defaults and is written at once.
+func new_game() -> void:
+	data = SaveSystem.defaults()
+	current_gate = &""
+	_commit()
 
 
 func rank() -> String:
@@ -138,6 +152,47 @@ func selected_gate() -> GateData:
 		return ContentDB.gate(current_gate)
 	var campaign: Array[GateData] = ContentDB.campaign_gates()
 	return null if campaign.is_empty() else campaign[0]
+
+
+func has_seen(scene_id: StringName) -> bool:
+	return data["seen_scenes"].has(String(scene_id))
+
+
+## Records a story scene as seen (finished or skipped) and sets its flags, then saves once.
+func finish_scene(scene_id: StringName) -> void:
+	if not has_seen(scene_id):
+		data["seen_scenes"].append(String(scene_id))
+	var story_scene: StoryManager.Scene = StoryManager.scene(scene_id)
+	if story_scene != null:
+		for key: String in story_scene.sets_flags:
+			data["flags"][key] = true
+	_commit()
+
+
+## The scene to play before a run of this gate: its intro if it has one not seen yet, else empty.
+func scene_before_gate(gate: GateData) -> StringName:
+	return _unseen(gate.intro_chapter)
+
+
+## The next scene to play over the hub, or empty: the start scene until it is seen, then the
+## outro of each cleared gate not seen yet, in clear order. Reads only the save, so a postponed
+## outro (Restart, or quitting the game) still plays on a later hub visit.
+func next_hub_scene() -> StringName:
+	var start: StringName = _unseen(StoryManager.start_scene())
+	if start != &"":
+		return start
+	for gate_id: String in data["cleared_gates"]:
+		var gate: GateData = ContentDB.gate(StringName(gate_id))
+		if gate != null and _unseen(gate.outro_chapter) != &"":
+			return gate.outro_chapter
+	return &""
+
+
+## scene_id if it names a known scene not seen yet, else empty.
+func _unseen(scene_id: StringName) -> StringName:
+	if scene_id == &"" or has_seen(scene_id) or not StoryManager.has_scene(scene_id):
+		return &""
+	return scene_id
 
 
 func flag(key: String) -> bool:

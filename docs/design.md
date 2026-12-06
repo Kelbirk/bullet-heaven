@@ -124,7 +124,14 @@ The reveal and the perception filter
 • Tone. The protagonist has unknowingly fought South Korean forces, so the reveal and Act 4 treat that with weight and give him a reason to set it right, not a shock to move past.
 Chapter format. Each chapter is a dialogue scene before a gate, the gate run itself, and a dialogue scene after the first clear. Dialogue is a portrait and a text box driven by JSON files, so the text can be edited without touching code.
 A failed run skips the outro scene and goes straight from the results back to the hub, with its consolation stat point.
-Scene flow. hub.tscn is the main scene and doubles as the title screen (New Game / Continue). New game: prologue (dialogue.tscn) → hub. Entering a gate: intro scene if any and not yet seen → main.tscn → results panel → outro scene on first clear, or loss_chapter on a scripted loss → hub. meta_state.gd performs every scene change.
+Scene flow. hub.tscn is the main scene and doubles as the title screen (New Game / Continue). Story scenes never get a screen of their own: the dialogue box (dialogue.tscn) is a centered overlay inside the hub, so the hub stays loaded and, from M11, the player keeps their place in it. The only scene changes are hub → main.tscn → hub, and meta_state.gd performs both.
+• New Game: if a save exists, a centered confirm asks before overwriting it. The save is reset, then the start_scene (the prologue) plays over the hub.
+• Continue: closes the title. If the start_scene was never finished (the game was quit during it), it plays again.
+• Entering a gate: its intro scene plays over the hub if it has one and it has not been seen, then main.tscn loads. The run ends on the results panel; Restart replays the gate in main.tscn, Return to Hub loads the hub.
+• Back in the hub: the outro of every cleared gate whose outro has not been seen plays, one after another. The rule reads the save, not anything remembered from the run, so an outro postponed by Restart, or by quitting the game, plays on the next hub visit. A failed run never clears its gate, so it goes straight to the hub.
+• A scripted loss plays its loss_chapter the same way on return to the hub (built with the scripted-loss gate in Act 3).
+The title screen shows once per session, on the first hub visit.
+Dialogue controls: ui_accept (Enter, Space, gamepad A) or the Next button shows the next line; the pause action (Esc, gamepad Start) or the Skip button skips the rest of the scene. A scene counts as seen, and sets its flags, when it finishes or is skipped. Lines show in full at once (no typewriter effect yet).
 Tech baseline and folder layout
 Use one pinned Godot 4.x stable release, GDScript with static typing, and only six hand-made scenes. The editor on Windows and the headless binary in the container must be the same version, or scene and import files churn. Record the version in the README and the Dockerfile. The pinned version is Godot 4.7.2-stable.
 The Godot project (project.godot) sits at the repository root, so res:// is the repo root. In the dev container that is /workspaces/bullet-heaven. Commit the .uid files Godot generates; ignore .godot/.
@@ -135,7 +142,7 @@ Scenes (the only .tscn files)
 Scene
 Purpose
 main.tscn
-Gate run root: camera, managers, HUD, upgrade menu, System messages, pause menu (Resume, Leave Gate; arrives in M9, polished in M13), results panel. Pause menu, results panel and message panel are plain nodes in this scene with their own scripts, not separate scenes.
+Gate run root: camera, managers, HUD, upgrade menu, System messages, pause menu (Resume, Leave Gate; arrives in M9, polished in M14), results panel. Pause menu, results panel and message panel are plain nodes in this scene with their own scripts, not separate scenes.
 player.tscn
 Player node (a Node2D with a radius; no physics body, since collision is distance checks), weapon holder, health bar under the character
 hud.tscn
@@ -143,9 +150,9 @@ XP bar, timer, level label
 upgrade_menu.tscn
 Three-card upgrade choice, shown while the tree is paused
 hub.tscn
-Between runs: status window, stat allocation, gate select
+Between runs, and the title screen. Until M11: status window, stat allocation and a gate select list. From M11: a walkable area (see "The hub") with characters to talk to, gates to walk up to, and the status window as a centered pop-up. Title panel and gate panel are plain nodes with their own scripts, not separate scenes.
 dialogue.tscn
-Portrait and text box that plays story scenes from JSON
+A centered dialogue box (portrait, speaker name, text, Next and Skip) that the hub instances and that plays story scenes from JSON over the hub
 Folder layout
 res://  (the repository root)
   project.godot, README.md, CLAUDE.md, .gitignore
@@ -154,12 +161,13 @@ res://  (the repository root)
     weapons/        one .tres per weapon (skills in the story)
     enemies/        one .tres per enemy type
     upgrades/       one .tres per upgrade
-    gates/          one .tres per gate (rank, waves, boss, rewards); listed in the hub's gate select
+    gates/          one .tres per gate (rank, waves, boss, rewards); shown in the hub
+    hub/            hub_layout.tres (M11: bounds, gate and character placement)
     story/          characters.json, chapter_01.json, chapter_02.json, ...,
                     story_config.json (start_scene), system_messages.json (message templates)
   scripts/
     resources/      weapon_data.gd, enemy_data.gd, upgrade_data.gd,
-                    wave_data.gd, gate_data.gd
+                    wave_data.gd, gate_data.gd, hub_layout.gd, hub_npc.gd (M11)
     systems/        enemy_manager.gd, projectile_manager.gd, spawner.gd,
                     xp_manager.gd, upgrade_manager.gd, weapon_system.gd,
                     story_manager.gd, system_messages.gd,
@@ -169,12 +177,14 @@ res://  (the repository root)
     entities/       player.gd, health_bar.gd
     core/           game.gd, run_state.gd, meta_state.gd, save_system.gd
     ui/             hud.gd, upgrade_menu.gd, status_window.gd, hub.gd, dialogue.gd,
-                    pause_menu.gd, results_panel.gd, message_panel.gd
+                    pause_menu.gd, results_panel.gd, message_panel.gd, title_panel.gd,
+                    hub_world.gd, gate_panel.gd (M11)
   scenes/           the six scenes above
-  tests/            smoke_test.gd, story_test.gd, validate_data.gd, bench.gd,
+  tests/            smoke_test.gd, story_test.gd, hub_test.gd (M11), validate_data.gd, bench.gd,
                     test_utils.gd, run_all.sh
     data/           test_gate.tres, test_gate_locked.tres, test_boss.tres, test_enemy.tres, ...
-                    (test-only content, never shown in gate select)
+                    (test-only content, never shown in the hub)
+      story/        chapter_test.json (test-only story scenes)
 
 user://save.json    the save file, written outside the project folder
 Enemies, projectiles, and XP gems have no scenes. They are rows in manager arrays (next section).
@@ -288,9 +298,31 @@ Story (data/story/chapter_01.json and characters.json)
     }
   ]
 }
-Flags are set per scene, when that scene finishes. Scene ids are unique across all chapter files, and the gate fields intro_chapter, outro_chapter and loss_chapter hold scene ids.
-Each entry in characters.json has an id, a display_name, and a placeholder portrait color.
+Flags are set per scene, when that scene finishes (or is skipped), and the scene id is added to seen_scenes. Scene ids are unique across all chapter files, and the gate fields intro_chapter, outro_chapter and loss_chapter hold scene ids. Chapter files are every data/story/chapter_*.json; story_manager.gd (a static class like ContentDB, not an autoload) loads them, characters.json and story_config.json once.
+characters.json is { "characters": [ { "id": "narrator", "display_name": "[Placeholder] Narrator", "color": "#8a8f99" }, ... ] }: an id, a display_name, and a placeholder portrait color. The dialogue box draws the portrait as a box in that color, with the display name above the text.
 data/story/story_config.json holds { "start_scene": "prologue" }, so no scene id is hard-coded.
+The hub (from M11)
+The hub is a walkable area like a gate run: the same player scene, movement, camera follow and background grid, but no enemies, no health bar and no timer. The player cannot leave its bounds.
+• Gates stand in the hub as portals, drawn in code and colored by rank, labeled with rank, display name and Cleared or Locked. Walking up to one shows an interact prompt; interact opens a centered gate panel (rank, name, rewards, Enter and Cancel). A locked gate posts a [Locked] System message instead.
+• Characters stand in the hub as colored circles with their names, and a ! when they have a scene the player has not seen. Interact plays that character's newest available scene in the dialogue box.
+• The status window is a centered pop-up, opened and closed with the status action (Tab, gamepad Back), and also closed with the pause action. Stat points are spent there.
+• Movement stops while the dialogue box, the status window, the gate panel or the title panel is open. System messages stay in the corner.
+• New input actions: interact (E, gamepad A) and status (Tab, gamepad Back).
+• hub.gd exposes step(delta), like game.gd, so tests move the player directly. hub_world.gd draws the floor, gates and characters in one _draw() and finds the nearest thing in interact range.
+Layout is data, not code: data/hub/hub_layout.tres is a HubLayout resource.
+# scripts/resources/hub_layout.gd
+class_name HubLayout extends Resource
+@export var bounds: Rect2                    # the walkable area; the player spawns at its center
+@export var gate_ids: Array[StringName] = [] # campaign gates, in the same order as...
+@export var gate_positions: PackedVector2Array = []  # ...where each one stands
+@export var npcs: Array[HubNpc] = []
+# scripts/resources/hub_npc.gd
+class_name HubNpc extends Resource
+@export var character_id: StringName         # an id in characters.json
+@export var position: Vector2
+@export var scenes: Array[StringName] = []   # scene ids, oldest first
+@export var scene_flags: Array[StringName] = []  # per scene: the flag it needs, or empty
+Talking plays the last scene in scenes whose flag is set (or empty). Placement lives in the layout rather than in GateData, so the Act 4 field base can be a second layout chosen by a flag.
 data/story/system_messages.json maps message ids to templates, e.g. { "level_up": { "text": "[Level Up] Lv.{level}", "closes_on": "level_picked" }, "boss_spawn": "[Warning] Gate boss detected", "gate_cleared": "[Gate Cleared]" }. A plain string closes on the dismiss action; an object's closes_on is "dismiss" (the default) or "level_picked".
 Rules for data
 • Weapons, enemies, upgrades, and gates are looked up by id once at startup into dictionaries, never by path at runtime.
@@ -317,7 +349,7 @@ Defaults to tune
 • A gem that comes within the pickup radius (base 80 px) is magnetized and flies to the player from then on, faster than the player moves, even if the player walks away.
 • HUD layout: run timer (mm:ss) top center, XP bar along the bottom in the center third with the level label to its left. The health bar is not in the HUD: it is a thin bar drawn just under the player, as wide as the character, and it does not blink with the player's invulnerability.
 • The upgrade menu offers 3 distinct upgrades, picked by weight from those not at max_stacks.
-• A gate's waves run for its duration, then the boss spawns. The bandit-camp gate's duration is 120 s for now, while the early slices are tested and tuned; M12 sets its full wave list and length. Waves keep spawning after the boss spawns, each until its own end_time (the bandit camp's run to 600 s), and the timer keeps counting. The run ends when the boss dies (a clear), the player dies (a fail), or the player leaves from the pause menu (a fail that awards nothing). A scripted_loss gate is different: its champions cannot be killed, and it always ends in defeat, at death or when the timer runs out, followed by its loss_chapter.
+• A gate's waves run for its duration, then the boss spawns. The bandit-camp gate's duration is 120 s for now, while the early slices are tested and tuned; M13 sets its full wave list and length. Waves keep spawning after the boss spawns, each until its own end_time (the bandit camp's run to 600 s), and the timer keeps counting. The run ends when the boss dies (a clear), the player dies (a fail), or the player leaves from the pause menu (a fail that awards nothing). A scripted_loss gate is different: its champions cannot be killed, and it always ends in defeat, at death or when the timer runs out, followed by its loss_chapter.
 • Every run ends on a results panel with time, kills, and rewards. A first clear awards the gate's stat points, its skill unlock, and its outro scene. A repeat clear awards 1 stat point. A fail by death awards 1 stat point, so a bad run still moves the character forward. Leaving awards 0, so quitting cannot be used to farm points.
 • Level-ups, boss spawns, and results post short System messages to a corner queue (at most 4 on screen, the rest wait in order). They never pause play and never time out. Status updates (stat changes, boss warnings, results, later quests) stay until the player dismisses the oldest with the dismiss_message action (F, gamepad Y), which also works while the tree is paused. Level-up messages ignore that action and close when that level's upgrade is picked (or its fallback heal applies). Only the upgrade menu and the pause menu pause the tree. The message panel, menus and results panel use PROCESS_MODE_ALWAYS so they keep working while paused.
 • Damage numbers are another array of rows (position, value, age) drawn in one batch, like enemies.
@@ -348,13 +380,16 @@ An upgrade
 Add a .tres in data/upgrades/
 None
 A gate
-Add a .tres in data/gates/ with its waves, boss id, rewards, and story scene ids
+Add a .tres in data/gates/ with its waves, boss id, rewards, and story scene ids; from M11, also place it in data/hub/hub_layout.tres
 None
 A story chapter
 Add chapter_NN.json in data/story/ and reference its scene ids from a gate
 None
 A story character
 Add an entry to data/story/characters.json
+None
+A character in the hub (M11)
+Add a HubNpc to data/hub/hub_layout.tres with its character id, position and scene ids
 None
 A new weapon kind
 Add a branch in weapon_system.gd and a value in WeaponData.Kind
@@ -369,15 +404,18 @@ Smoke test (tests/smoke_test.gd)
 • Loads main.tscn and steps the simulation for a fixed number of frames with scripted player input.
 • Asserts there are no script errors, enemies exist after the first wave starts, the enemy count never exceeds the configured caps, and the player takes damage when touched.
 • Injects XP and asserts the upgrade menu opens and an applied upgrade changes the stat it names.
-• Starts a new game, skips through the prologue, clears a short test gate, and asserts that the stat-point reward and story flags are saved.
 • Exits with a non-zero code on any failure, so the agent cannot miss it.
+Story test (tests/story_test.gd)
+• Starts a new game from the title, plays and skips through the prologue, enters a short test gate through its intro, clears it, and asserts that the outro plays back in the hub and that the stat-point reward, the cleared gate, seen scenes and story flags are saved.
+• New Game asks before overwriting a save; a failed run plays no outro; seen intros do not play again.
 Data validation (tests/validate_data.gd; covers data/ and tests/data/)
 • Every enemy_id in a gate's waves, and every gate boss_id, exists in data/enemies/.
 • Every upgrade target is a known weapon id or player, and every stat exists on its target (for player, one of the listed player stats). Every grants_weapon is a known weapon id.
 • Every scene id is unique across chapter files, and story_config.json's start_scene exists.
 • No resource has a zero or negative cooldown, speed, or HP.
 • Every gate's intro_chapter, outro_chapter, loss_chapter, and requires ids exist, and the requires chain has no cycle.
-• Every chapter's speaker ids exist in characters.json.
+• Every chapter's speaker ids exist in characters.json, every scene has at least one line, and every character has a display_name and a valid color.
+• From M11: every campaign gate is placed in the hub layout exactly once, every hub character and scene id exists, everything sits inside the bounds, and nothing overlaps.
 • Every weapon, enemy, and gate has both a fantasy_name and a real_name.
 • Every scripted_loss gate has a loss_chapter and at least one unkillable enemy.
 • A default save written to disk and loaded again is identical.
@@ -385,7 +423,7 @@ Benchmark (tests/bench.gd): fills the run with 150 enemies and 100 projectiles, 
 Running it: use the pinned headless Godot binary with --headless --path . --script tests/smoke_test.gd. Check the exact flags against godot --help for the pinned version, and record the working command in the README. Verified in M0: in 4.7.2, autoloads are loaded under --script and are already in the tree inside _initialize(), so tests use MetaState directly. A script error stops a test before it calls quit(), so run_all.sh applies a per-command timeout and requires each test script to print its [PASS] line.
 What tests cannot judge: headless runs measure simulation cost, not frame rate or feel. You playtest each slice in the Windows editor and report what is wrong.
 Milestones
-Build in seven vertical slices, in this order. Each slice is committed, playtested by you, and followed by a fresh agent session that starts from this document. The first four slices build the combat loop and the System layer. The fifth adds the story. After the seventh, the first playable is done, and the later acts build on it. Each slice is split into smaller milestones (M0 to M13); each milestone is playable, adds or extends a test, and gets its own commit.
+Build in seven vertical slices, in this order. Each slice is committed, playtested by you, and followed by a fresh agent session that starts from this document. The first four slices build the combat loop and the System layer. The fifth adds the story. After the seventh, the first playable is done, and the later acts build on it. Each slice is split into smaller milestones (M0 to M14); each milestone is playable, adds or extends a test, and gets its own commit.
 0.  Setup. M0 Skeleton: project.godot at the repo root, input map, typed-warning setting, .gitignore, README with version and commands, tests/run_all.sh. Done when import and the smoke run are clean and run_all.sh exits 0.
 1.  Walk. A player moves in an empty arena and the camera follows. Done when the smoke test boots the scene and scripted input moves the player.
     M1 Player moves: WASD/gamepad, camera follow, background grid.
@@ -399,12 +437,13 @@ Build in seven vertical slices, in this order. Each slice is committed, playtest
 4.  System and hub. The status window, permanent stat points, the save file, and System messages. Done when stat points spent in the hub survive a restart and change the next run's stats.
     M7 Save and hub: MetaState, SaveSystem, status window, stat spending, stats copied into RunState. Test: save round-trip; spent points change the next run.
     M8 System messages: corner queue fed from system_messages.json, dismissed by button. Test: posting never pauses; order and dismissal are right.
-5.  Gate and story. The dialogue runner, GateData, the gate boss, and the prologue and Chapter 1 scenes. Done when a new game plays the prologue, clears the first bandit-camp gate, shows the outro scene, and the story validation passes.
+5.  Gate and story. The dialogue runner, GateData, the gate boss, the prologue and Chapter 1 scenes, and the walkable hub. Done when a new game plays the prologue, the player walks to the first bandit-camp gate and clears it, the outro scene shows, and the story validation passes.
     M9 Gates and boss: GateData/WaveData, gate select, boss spawn, clear/fail/leave, results panel, rewards. Test: the test gate clear saves points and the cleared gate; fail gives 1, leave gives 0.
-    M10 Dialogue and story: dialogue.tscn, characters.json, prologue and Chapter 1 scenes, flags. Test (story_test.gd): new game → prologue → gate → outro, flags saved.
+    M10 Dialogue and story: dialogue.tscn as a centered overlay in the hub, story_manager.gd, characters.json, the title panel (New Game with overwrite confirm, Continue), prologue and Chapter 1 intro and outro (placeholder stubs), flags and seen scenes. Still the menu hub. Test (story_test.gd): new game → prologue → gate → outro, flags saved.
+    M11 Walkable hub: HubLayout data, movement within bounds, gate portals with the gate panel, characters to talk to, the status window as a centered pop-up, interact and status actions. Test (hub_test.gd): walk, talk, enter a gate, locked gates, the status pop-up stops movement.
 6.  Content. The remaining weapon kinds, 4 enemy types, and the gate's wave list. Done when data validation passes and a scripted 10-minute gate run completes without errors.
-    M11 Orbit and pulse weapons, their upgrades, grants_weapon cards.
-    M12 4 enemy behaviors, hostile projectiles, the full bandit-camp wave list and boss; scripted 600 s headless run.
+    M12 Orbit and pulse weapons, their upgrades, grants_weapon cards.
+    M13 4 enemy behaviors, hostile projectiles, the full bandit-camp wave list and boss; scripted 600 s headless run.
 7.  Scale and polish. Enemy counts up to the performance ceiling, hit flashes, screen shake, damage numbers, pause menu, results panel, restart. Done when bench.gd passes and you confirm 60 FPS with 150 enemies in your own playtest, and that fights still read clearly.
-    M13 Benchmark, hit flash, screen shake, damage numbers, pause menu polish (the minimal menu with Resume and Leave Gate arrives in M9).
+    M14 Benchmark, hit flash, screen shake, damage numbers, pause menu polish (the minimal menu with Resume and Leave Gate arrives in M9).
 After the first playable. Act 2 adds rebellion and monster gates, with the filter glitches. Act 3 adds the orc invasion, the scripted-loss gate, and the reveal cutscene. Act 4 adds the allied field base, missions with real names, and the final gates. Build the perception filter (dual names and looks, and truth_revealed) before Act 3, because the reveal depends on it.

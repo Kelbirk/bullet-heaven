@@ -24,7 +24,7 @@ const XP_PER_LEVEL: int = 4
 const BASE_PICKUP_RADIUS: float = 80.0
 ## HP restored per second before Vitality and upgrades.
 const BASE_REGEN: float = 0.0
-## Chance per hit to crit before upgrades; crits themselves arrive in M13.
+## Chance per hit to crit before upgrades; crits themselves arrive in M14.
 const BASE_CRIT_CHANCE: float = 0.0
 const BASE_XP_GAIN: float = 1.0
 ## boss_uid before the boss spawns.
