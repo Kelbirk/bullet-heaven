@@ -125,7 +125,7 @@ The reveal and the perception filter
 Chapter format. Each chapter is a dialogue scene before a gate, the gate run itself, and a dialogue scene after the first clear. Dialogue is a portrait and a text box driven by JSON files, so the text can be edited without touching code.
 A failed run skips the outro scene and goes straight from the results back to the hub, with its consolation stat point.
 Scene flow. hub.tscn is the main scene and doubles as the title screen (New Game / Continue). Story scenes never get a screen of their own: the dialogue box (dialogue.tscn) is a centered overlay inside the hub, so the hub stays loaded and, from M11, the player keeps their place in it. The only scene changes are hub → main.tscn → hub, and meta_state.gd performs both.
-• New Game: if a save exists, a centered confirm asks before overwriting it. The save is reset, then the start_scene (the prologue) plays over the hub.
+• New Game: if a save exists, a centered confirm asks before overwriting it (Cancel or the pause action backs out). The save is reset, then the start_scene (the prologue) plays over the hub.
 • Continue: closes the title. If the start_scene was never finished (the game was quit during it), it plays again.
 • Entering a gate: its intro scene plays over the hub if it has one and it has not been seen, then main.tscn loads. The run ends on the results panel; Restart replays the gate in main.tscn, Return to Hub loads the hub.
 • Back in the hub: the outro of every cleared gate whose outro has not been seen plays, one after another. The rule reads the save, not anything remembered from the run, so an outro postponed by Restart, or by quitting the game, plays on the next hub visit. A failed run never clears its gate, so it goes straight to the hub.
@@ -150,7 +150,7 @@ XP bar, timer, level label
 upgrade_menu.tscn
 Three-card upgrade choice, shown while the tree is paused
 hub.tscn
-Between runs, and the title screen. Until M11: status window, stat allocation and a gate select list. From M11: a walkable area (see "The hub") with characters to talk to, gates to walk up to, and the status window as a centered pop-up. Title panel and gate panel are plain nodes with their own scripts, not separate scenes.
+Between runs, and the title screen: a walkable area (see "The hub", from M11) with characters to talk to, gates to walk up to, and the status window as a centered pop-up. Title panel, gate panel, status pop-up and hub menu are plain nodes with their own scripts, not separate scenes.
 dialogue.tscn
 A centered dialogue box (portrait, speaker name, text, Next and Skip) that the hub instances and that plays story scenes from JSON over the hub
 Folder layout
@@ -178,13 +178,14 @@ res://  (the repository root)
     core/           game.gd, run_state.gd, meta_state.gd, save_system.gd
     ui/             hud.gd, upgrade_menu.gd, status_window.gd, hub.gd, dialogue.gd,
                     pause_menu.gd, results_panel.gd, message_panel.gd, title_panel.gd,
-                    hub_world.gd, gate_panel.gd (M11)
+                    hub_world.gd, gate_panel.gd, status_panel.gd, hub_menu.gd (M11)
   scenes/           the six scenes above
   tests/            smoke_test.gd, story_test.gd, hub_test.gd (M11), validate_data.gd, bench.gd,
                     test_utils.gd, run_all.sh
     data/           test_gate.tres, test_gate_locked.tres, test_boss.tres, test_enemy.tres, ...
                     (test-only content, never shown in the hub)
       story/        chapter_test.json (test-only story scenes)
+                    test_hub_layout.tres (in data/: places the test gates and a test character)
 
 user://save.json    the save file, written outside the project folder
 Enemies, projectiles, and XP gems have no scenes. They are rows in manager arrays (next section).
@@ -302,11 +303,12 @@ Flags are set per scene, when that scene finishes (or is skipped), and the scene
 characters.json is { "characters": [ { "id": "narrator", "display_name": "[Placeholder] Narrator", "color": "#8a8f99" }, ... ] }: an id, a display_name, and a placeholder portrait color. The dialogue box draws the portrait as a box in that color, with the display name above the text.
 data/story/story_config.json holds { "start_scene": "prologue" }, so no scene id is hard-coded.
 The hub (from M11)
-The hub is a walkable area like a gate run: the same player scene, movement, camera follow and background grid, but no enemies, no health bar and no timer. The player cannot leave its bounds.
+The hub is a walkable area like a gate run: the same player scene, move speed, camera follow and background grid, but no enemies, no health bar and no timer. The player cannot leave its bounds and cannot walk through gates or characters. A session starts at the center of the bounds; coming back from a run, the player stands just in front of (below) the gate they left, out of its reach.
 • Gates stand in the hub as portals, drawn in code and colored by rank, labeled with rank, display name and Cleared or Locked. Walking up to one shows an interact prompt; interact opens a centered gate panel (rank, name, rewards, Enter and Cancel). A locked gate posts a [Locked] System message instead.
 • Characters stand in the hub as colored circles with their names, and a ! when they have a scene the player has not seen. Interact plays that character's newest available scene in the dialogue box.
-• The status window is a centered pop-up, opened and closed with the status action (Tab, gamepad Back), and also closed with the pause action. Stat points are spent there.
-• Movement stops while the dialogue box, the status window, the gate panel or the title panel is open. System messages stay in the corner.
+• The status window is a centered pop-up, opened and closed with the status action (Tab, gamepad Back), and also closed with the pause action or its Close button. Stat points are spent there. The status action is read before the GUI, so Tab does not move focus inside the pop-up.
+• The pause action (Esc, gamepad Start) closes an open status window, gate panel or hub menu, skips a playing scene, and while walking opens the hub menu: a centered panel with Resume, Return to Title (the title panel again, over the hub) and Quit Game. Nothing pauses the tree in the hub; it only stops movement.
+• Movement stops while the dialogue box, the status window, the gate panel, the hub menu or the title panel is open. System messages stay in the corner.
 • New input actions: interact (E, gamepad A) and status (Tab, gamepad Back).
 • hub.gd exposes step(delta), like game.gd, so tests move the player directly. hub_world.gd draws the floor, gates and characters in one _draw() and finds the nearest thing in interact range.
 Layout is data, not code: data/hub/hub_layout.tres is a HubLayout resource.

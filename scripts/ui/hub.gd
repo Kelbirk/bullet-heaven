@@ -1,48 +1,141 @@
 class_name Hub
-extends Control
-## Between runs (docs/design.md, "Scenes" and "Scene flow"): the status window, stat allocation
-## and gate select, the title panel on the first visit of a session, and the dialogue box, which
-## plays story scenes over the hub. Builds its own controls, including its own System message
-## corner, where each spent stat point posts stat_up.
-## Gate select lists the campaign gates (data/gates/) with rank and name; a cleared gate is
-## marked, and a gate whose required gate is not cleared yet is locked (disabled).
-## While the title or a scene is open, the hub's own controls cannot take focus.
+extends Node2D
+## Between runs (docs/design.md, "The hub" and "Scene flow"): a walkable area laid out by a
+## HubLayout, with gates to walk up to and characters to talk to. The player moves as in a run
+## (same player scene, camera follow and grid) but stays inside the layout's bounds and cannot
+## walk through gates or characters. Interact (E, gamepad A) on a gate opens the gate panel (a
+## locked gate posts gate_locked instead); on a character it plays their scene. The status
+## action (Tab, gamepad Back) opens the status window as a centered pop-up. The pause action
+## (Esc, gamepad Start) closes an open panel, or while walking opens the hub menu (Resume,
+## Return to Title, Quit Game). The title panel shows on the first visit of a session, and the
+## dialogue box plays story scenes over the hub. Movement stops while any of these is open.
+## Tests may set layout before adding the hub to the tree, then call step() directly.
 
-const SEPARATION: int = 24
+const LAYOUT_PATH: String = "res://data/hub/hub_layout.tres"
 const DIALOGUE_SCENE: PackedScene = preload("res://scenes/dialogue.tscn")
+const INTERACT_ACTION: StringName = &"interact"
+const STATUS_ACTION: StringName = &"status"
+const PAUSE_ACTION: StringName = &"pause"
+## Space between a gate and the player when they come back from its run.
+const RETURN_GAP: float = 40.0
 
+var layout: HubLayout
 var status_window: StatusWindow
-## Campaign gate id → its button, in gate select order.
-var gate_buttons: Dictionary[StringName, Button] = {}
 var messages: MessagePanel
 var title_panel: TitlePanel
 var dialogue: DialogueBox
-## The hub's own controls (status window and gate select), under the overlays.
-var content: Control
+var status_panel: StatusPanel
+var gate_panel: GatePanel
+var hub_menu: HubMenu
 ## What to do when the scene playing finishes.
 var _after_scene: Callable = Callable()
+
+@onready var grid: ArenaGrid = $ArenaGrid
+@onready var world: HubWorld = $HubWorld
+@onready var player: Player = $Player
+@onready var camera: Camera2D = $Camera2D
 
 
 func _ready() -> void:
 	ContentDB.ensure_loaded()
 	StoryManager.ensure_loaded()
+	if layout == null:
+		layout = load(LAYOUT_PATH) as HubLayout
+	world.setup(layout)
+	player.health_bar.hide()
+	player.reset()
+	player.position = spawn_point()
 	_build()
-	Meta.state.changed.connect(_on_meta_changed)
+	Meta.state.changed.connect(world.queue_redraw)
 	if Meta.state.title_shown:
 		play_pending_scenes()
 	else:
 		title_panel.open(Meta.state.has_save())
-		_update_overlay()
+	_render()
+
+
+func _physics_process(delta: float) -> void:
+	step(delta)
+
+
+## Moves the player one fixed step (nothing moves while a panel or scene is open) and finds
+## what is in interact reach.
+func step(delta: float) -> void:
+	if is_blocked():
+		player.velocity = Vector2.ZERO
+		world.focus = -1
+	else:
+		player.read_input(RunState.BASE_MOVE_SPEED)
+		player.move(delta)
+		player.position = confine(world.push_out(player.position, Player.RADIUS))
+		world.focus = world.nearest(player.position, Player.RADIUS)
+	_render()
+
+
+## Where the player starts: in front of the gate they just left, else the center of the hub.
+func spawn_point() -> Vector2:
+	var gate_position: Variant = layout.gate_position(Meta.state.current_gate)
+	if gate_position is Vector2:
+		var front: Vector2 = gate_position + Vector2.DOWN * (HubWorld.GATE_RADIUS + Player.RADIUS + RETURN_GAP)
+		return confine(front)
+	return layout.bounds.get_center()
+
+
+## pos kept inside the hub's bounds, for a body the player's size.
+func confine(pos: Vector2) -> Vector2:
+	var area: Rect2 = layout.bounds.grow(-Player.RADIUS)
+	return pos.clamp(area.position, area.end)
+
+
+## Whether a panel or scene is open, which stops movement and interaction.
+func is_blocked() -> bool:
+	return title_panel.visible or dialogue.is_playing() or status_panel.visible or gate_panel.visible \
+		or hub_menu.visible
+
+
+## The interact action: uses whatever is in reach. Returns false if nothing happened.
+func interact() -> bool:
+	if is_blocked() or world.focus < 0:
+		return false
+	var i: int = world.focus
+	if world.kinds[i] == HubWorld.Kind.GATE:
+		open_gate(world.ids[i])
+		return true
+	var scene_id: StringName = Meta.state.talk_scene(world.npcs[i])
+	if scene_id == &"":
+		return false
+	play_scene(scene_id)
+	return true
+
+
+## Opens the gate panel for an open gate; a locked one posts gate_locked naming what it needs.
+func open_gate(gate_id: StringName) -> void:
+	var gate: GateData = ContentDB.gate(gate_id)
+	if gate == null:
+		push_error("Hub: unknown gate %s" % gate_id)
+		return
+	if Meta.state.is_gate_available(gate):
+		gate_panel.open(gate)
+		return
+	var required: GateData = ContentDB.gate(gate.requires)
+	var required_name: String = Meta.state.display_name(required) if required != null else String(gate.requires)
+	messages.post(&"gate_locked", { "gate": required_name })
+
+
+## The status action: opens the status pop-up, or closes it if open.
+func toggle_status() -> void:
+	if status_panel.visible:
+		status_panel.close()
+	elif not is_blocked():
+		status_panel.open()
 
 
 ## Plays the next scene due over the hub (Meta.state.next_hub_scene()), then the one after,
 ## until none is left.
 func play_pending_scenes() -> void:
 	var scene_id: StringName = Meta.state.next_hub_scene()
-	if scene_id == &"":
-		_update_overlay()
-		return
-	play_scene(scene_id, play_pending_scenes)
+	if scene_id != &"":
+		play_scene(scene_id, play_pending_scenes)
 
 
 ## Plays a story scene over the hub; when it finishes (or is skipped) it is recorded as seen,
@@ -51,8 +144,6 @@ func play_scene(scene_id: StringName, then: Callable = Callable()) -> void:
 	_after_scene = then
 	if not dialogue.play(scene_id):
 		_on_scene_finished(scene_id)
-		return
-	_update_overlay()
 
 
 ## Enters a gate: plays its intro first if it has one not seen yet, then starts the run.
@@ -68,49 +159,72 @@ func enter_gate(gate_id: StringName) -> void:
 		play_scene(intro, Meta.state.go_to_gate.bind(gate_id))
 
 
-## The first gate button that can be pressed, or null if every gate is locked.
-func first_open_gate_button() -> Button:
-	for id: StringName in gate_buttons:
-		if not gate_buttons[id].disabled:
-			return gate_buttons[id]
-	return null
+## The status action is caught before the GUI, so Tab opens and closes the pop-up instead of
+## moving focus between its buttons.
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed(STATUS_ACTION) and not event.is_echo() \
+			and (status_panel.visible or not is_blocked()):
+		get_viewport().set_input_as_handled()
+		toggle_status()
 
 
-## A gate's button text: rank, display name, and cleared or locked.
-static func gate_text(gate: GateData) -> String:
-	var status: String = ""
-	if Meta.state.is_cleared(gate.id):
-		status = SystemMessages.text(&"gate_status_cleared")
-	elif not Meta.state.is_gate_available(gate):
-		status = SystemMessages.text(&"gate_status_locked")
-	return SystemMessages.text(&"gate_entry",
-		{ "rank": gate.rank, "name": Meta.state.display_name(gate), "status": status })
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_pressed() or event.is_echo():
+		return
+	if event.is_action(INTERACT_ACTION) and interact():
+		get_viewport().set_input_as_handled()
+	elif event.is_action(PAUSE_ACTION):
+		toggle_menu()
+
+
+## The pause action: closes an open panel (status, gate or hub menu), or opens the hub menu
+## while walking around. Returns whether it did anything.
+func toggle_menu() -> bool:
+	if status_panel.visible or gate_panel.visible or hub_menu.visible:
+		status_panel.close()
+		gate_panel.close()
+		hub_menu.close()
+	elif not is_blocked():
+		hub_menu.open()
+	else:
+		return false
+	get_viewport().set_input_as_handled()
+	return true
+
+
+## Quits the game (the hub menu's Quit Game).
+func quit_game() -> void:
+	get_tree().quit()
+
+
+## Return to Title (hub menu): the title panel again, over the hub.
+func _on_title_requested() -> void:
+	hub_menu.close()
+	title_panel.open(Meta.state.has_save())
+
+
+func _render() -> void:
+	camera.position = player.position
+	grid.view_center = camera.position
+	grid.queue_redraw()
+	world.queue_redraw()
+	player.queue_redraw()
 
 
 func _build() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
-	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	content = center
-	var rows: VBoxContainer = VBoxContainer.new()
-	rows.add_theme_constant_override(&"separation", SEPARATION)
-	center.add_child(rows)
-	status_window = StatusWindow.new()
-	status_window.stat_spent.connect(_post_stat_up)
-	rows.add_child(status_window)
-	var title: Label = Label.new()
-	title.text = SystemMessages.text(&"gate_select_title")
-	rows.add_child(title)
-	for gate: GateData in ContentDB.campaign_gates():
-		var button: Button = Button.new()
-		button.text = gate_text(gate)
-		button.disabled = not Meta.state.is_gate_available(gate)
-		button.pressed.connect(enter_gate.bind(gate.id))
-		rows.add_child(button)
-		gate_buttons[gate.id] = button
 	messages = MessagePanel.new()
 	add_child(messages)
+	status_panel = StatusPanel.new()
+	add_child(status_panel)
+	status_window = status_panel.window
+	status_window.stat_spent.connect(_post_stat_up)
+	gate_panel = GatePanel.new()
+	gate_panel.enter_requested.connect(enter_gate)
+	add_child(gate_panel)
+	hub_menu = HubMenu.new()
+	hub_menu.title_requested.connect(_on_title_requested)
+	hub_menu.quit_requested.connect(quit_game)
+	add_child(hub_menu)
 	title_panel = TitlePanel.new()
 	title_panel.new_game_requested.connect(_on_new_game)
 	title_panel.continue_requested.connect(_on_continue)
@@ -123,7 +237,6 @@ func _build() -> void:
 func _on_new_game() -> void:
 	Meta.state.title_shown = true
 	title_panel.close()
-	_update_overlay()
 	Meta.state.new_game()
 	play_pending_scenes()
 
@@ -131,55 +244,16 @@ func _on_new_game() -> void:
 func _on_continue() -> void:
 	Meta.state.title_shown = true
 	title_panel.close()
-	_update_overlay()
 	play_pending_scenes()
 
 
 func _on_scene_finished(scene_id: StringName) -> void:
 	var then: Callable = _after_scene
 	_after_scene = Callable()
-	_update_overlay()
 	Meta.state.finish_scene(scene_id)
 	if then.is_valid():
 		then.call()
 
 
-## Gate labels and locks follow the save (a clear, or New Game resetting it).
-func _on_meta_changed() -> void:
-	for gate: GateData in ContentDB.campaign_gates():
-		if gate_buttons.has(gate.id):
-			gate_buttons[gate.id].text = gate_text(gate)
-			gate_buttons[gate.id].disabled = not Meta.state.is_gate_available(gate)
-	_keep_focus()
-
-
-## Whether the title or a scene covers the hub.
-func overlay_open() -> bool:
-	return title_panel.visible or dialogue.is_playing()
-
-
-## Lets the hub's own controls take focus only when nothing covers them.
-func _update_overlay() -> void:
-	var covered: bool = overlay_open()
-	content.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if covered \
-		else Control.FOCUS_BEHAVIOR_INHERITED
-	_keep_focus()
-
-
 func _post_stat_up(stat: StringName, value: int) -> void:
 	messages.post(&"stat_up", { "stat": StatusWindow.STAT_LABELS[stat], "value": value })
-
-
-## Keeps keyboard and gamepad focus on something usable: the focused control unless a spend
-## just disabled it, else the first + that can spend, else the first open gate.
-func _keep_focus() -> void:
-	if content.focus_behavior_recursive == Control.FOCUS_BEHAVIOR_DISABLED or not is_inside_tree():
-		return
-	var owner_now: Control = get_viewport().gui_get_focus_owner()
-	if owner_now is Button and not (owner_now as Button).disabled:
-		return
-	var target: Button = status_window.first_enabled_button()
-	if target == null:
-		target = first_open_gate_button()
-	if target != null:
-		target.grab_focus()

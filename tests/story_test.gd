@@ -132,12 +132,10 @@ func _check_outro(t: TestUtils, gate: GateData) -> void:
 		return
 	t.check(hub.dialogue.is_playing() and hub.dialogue.scene_id == gate.outro_chapter,
 		"back in the hub, the cleared gate's outro plays")
-	t.check(hub.content.focus_behavior_recursive == Control.FOCUS_BEHAVIOR_DISABLED,
-		"the hub's controls cannot take focus under a scene")
+	t.check(hub.is_blocked(), "the hub is blocked under a scene")
 	while hub.dialogue.is_playing():
 		hub.dialogue.advance()
-	t.check(hub.content.focus_behavior_recursive != Control.FOCUS_BEHAVIOR_DISABLED,
-		"the hub's controls take focus again after the scene")
+	t.check(not hub.is_blocked(), "the hub is free again after the scene")
 	var on_disk: Dictionary = SaveSystem.read(TestUtils.TEST_SAVE_PATH)
 	for id: StringName in [StoryManager.start_scene(), gate.intro_chapter, gate.outro_chapter]:
 		t.check(on_disk["seen_scenes"].has(String(id)), "scene %s is saved as seen" % id)
@@ -172,13 +170,24 @@ func _check_title(t: TestUtils) -> void:
 	t.check(not hub.title_panel.is_confirming() and hub.title_panel.visible
 		and Meta.state.unspent_points() == points, "Cancel goes back to the menu and keeps the save")
 	hub.title_panel.new_game_button.pressed.emit()
+	var esc: InputEventAction = InputEventAction.new()
+	esc.action = TitlePanel.CANCEL_ACTION
+	esc.pressed = true
+	Input.parse_input_event(esc)
+	await process_frame
+	esc = InputEventAction.new()
+	esc.action = TitlePanel.CANCEL_ACTION
+	Input.parse_input_event(esc)
+	await process_frame
+	t.check(not hub.title_panel.is_confirming() and hub.title_panel.visible
+		and not hub.hub_menu.visible and Meta.state.unspent_points() == points,
+		"the pause action backs out of the overwrite question too")
+	hub.title_panel.new_game_button.pressed.emit()
 	hub.title_panel.yes_button.pressed.emit()
 	var on_disk: Dictionary = SaveSystem.read(TestUtils.TEST_SAVE_PATH)
 	t.check(on_disk["cleared_gates"].is_empty() and on_disk["stat_points_unspent"] == 0
 		and on_disk["flags"].is_empty() and on_disk["seen_scenes"].is_empty(), "Overwrite resets the save")
 	t.check(hub.dialogue.scene_id == StoryManager.start_scene(), "a new game plays the start scene again")
-	for key: String in hub.gate_buttons:
-		t.check(hub.gate_buttons[key].text == Hub.gate_text(ContentDB.gate(key)), "gate labels follow the reset")
 
 
 ## Goes to the hub (unless a scene change there is already under way) and returns it.

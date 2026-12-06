@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="HubLayout" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/hub_layout.gd" id="1_layout"]
+[ext_resource type="Script" path="res://scripts/resources/hub_npc.gd" id="2_npc"]
+
+[sub_resource type="Resource" id="Resource_king"]
+script = ExtResource("2_npc")
+character_id = &"king"
+position = Vector2(-420, -200)
+scenes = Array[StringName]([&"hub_king_01"])
+scene_flags = Array[StringName]([&""])
+
+[sub_resource type="Resource" id="Resource_instructor"]
+script = ExtResource("2_npc")
+character_id = &"instructor"
+position = Vector2(420, -200)
+scenes = Array[StringName]([&"hub_instructor_01", &"hub_instructor_02"])
+scene_flags = Array[StringName]([&"", &"ch01_complete"])
+
+[resource]
+script = ExtResource("1_layout")
+bounds = Rect2(-800, -500, 1600, 1000)
+gate_ids = Array[StringName]([&"bandit_camp_e"])
+gate_positions = PackedVector2Array(0, -360)
+npcs = Array[ExtResource("2_npc")]([SubResource("Resource_king"), SubResource("Resource_instructor")])

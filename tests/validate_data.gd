@@ -1,7 +1,8 @@
 extends SceneTree
 ## Data validation (docs/design.md, "Testing"): covers data/ and tests/data/.
 ## Grows as content types arrive; M2 checks enemies, M4 weapons, M6 upgrades, M7 the save,
-## M8 the System message templates, M9 gates, M10 story scenes and characters.
+## M8 the System message templates, M9 gates, M10 story scenes and characters,
+## M11 hub layouts.
 ## Run: godot --headless --path . --script tests/validate_data.gd
 
 const ENEMY_DIRS: PackedStringArray = ["res://data/enemies/", "res://tests/data/"]
@@ -11,6 +12,7 @@ const SAVE_CHECK_PATH: String = "user://validate_save.json"
 const GATE_DIRS: PackedStringArray = ["res://data/gates/", "res://tests/data/"]
 ## Story scenes beyond data/story/ (which StoryManager always loads).
 const TEST_STORY_DIR: String = "res://tests/data/story/"
+const TEST_HUB_LAYOUT_PATH: String = "res://tests/data/test_hub_layout.tres"
 const UPGRADE_DIRS: PackedStringArray = [
 	"res://data/upgrades/", "res://tests/data/", "res://tests/data/upgrades/",
 ]
@@ -47,6 +49,8 @@ func _initialize() -> void:
 	_check_requires(t, gates)
 	_check_story(t)
 	_check_gate_scenes(t, gates)
+	_check_hub_layout(t, Hub.LAYOUT_PATH, gates, true)
+	_check_hub_layout(t, TEST_HUB_LAYOUT_PATH, gates, false)
 	t.check(not ContentDB.campaign_gates().is_empty(), "there is at least one campaign gate")
 	_check_default_save(t, weapon_ids)
 	_check_messages(t)
@@ -181,6 +185,47 @@ func _check_gate_scenes(t: TestUtils, gates: Dictionary[StringName, GateData]) -
 			t.check(scene_id == &"" or StoryManager.has_scene(scene_id),
 				"gate %s: scene %s exists" % [id, scene_id])
 		t.check(not g.scripted_loss or g.loss_chapter != &"", "gate %s: a scripted loss has a loss_chapter" % id)
+
+
+## A hub layout places known gates (the campaign layout: every campaign gate exactly once) and
+## characters with known scenes, all inside its bounds, none overlapping each other or the spot
+## where the player starts, with room for the player to pass between them.
+func _check_hub_layout(t: TestUtils, path: String, gates: Dictionary[StringName, GateData],
+		campaign: bool) -> void:
+	var layout: HubLayout = load(path) as HubLayout
+	t.check(layout != null, "%s is a HubLayout" % path)
+	if layout == null:
+		return
+	t.check(layout.bounds.has_area(), "%s: bounds have an area" % path)
+	t.check(layout.gate_ids.size() == layout.gate_positions.size(), "%s: a position per gate" % path)
+	var spots: PackedVector2Array = []
+	var radii: PackedFloat32Array = []
+	for i: int in mini(layout.gate_ids.size(), layout.gate_positions.size()):
+		var id: StringName = layout.gate_ids[i]
+		t.check(gates.has(id), "%s: gate %s is a known gate id" % [path, id])
+		t.check(layout.gate_ids.count(id) == 1, "%s: gate %s is placed once" % [path, id])
+		spots.append(layout.gate_positions[i])
+		radii.append(HubWorld.GATE_RADIUS)
+	if campaign:
+		for gate: GateData in ContentDB.campaign_gates():
+			t.check(layout.gate_ids.has(gate.id), "%s: campaign gate %s is placed" % [path, gate.id])
+	for npc: HubNpc in layout.npcs:
+		t.check(StoryManager.character(npc.character_id) != null,
+			"%s: character %s is in characters.json" % [path, npc.character_id])
+		t.check(not npc.scenes.is_empty() and npc.scene_flags.size() == npc.scenes.size(),
+			"%s: %s has scenes and a flag (or empty) per scene" % [path, npc.character_id])
+		for scene_id: StringName in npc.scenes:
+			t.check(StoryManager.has_scene(scene_id), "%s: %s scene %s exists" % [path, npc.character_id, scene_id])
+		spots.append(npc.position)
+		radii.append(HubWorld.NPC_RADIUS)
+	var start: Vector2 = layout.bounds.get_center()
+	for i: int in spots.size():
+		t.check(layout.bounds.grow(-radii[i]).has_point(spots[i]), "%s: %s is inside the bounds" % [path, spots[i]])
+		t.check(spots[i].distance_to(start) >= radii[i] + Player.RADIUS,
+			"%s: %s is clear of the start" % [path, spots[i]])
+		for j: int in range(i + 1, spots.size()):
+			t.check(spots[i].distance_to(spots[j]) >= radii[i] + radii[j] + Player.RADIUS * 2.0,
+				"%s: %s and %s do not overlap" % [path, spots[i], spots[j]])
 
 
 ## Every requires names a known gate, and following requires never loops.

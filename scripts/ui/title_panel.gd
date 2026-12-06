@@ -2,11 +2,14 @@ class_name TitlePanel
 extends CanvasLayer
 ## The title screen (docs/design.md, "Scene flow"): a centered panel over the hub with New Game
 ## and Continue. Continue is disabled without a save; with one, New Game asks before overwriting
-## it. A plain node the hub builds; it only reports choices, and the hub acts on them.
+## it; the pause action (Esc, gamepad Start) or Cancel backs out of that question. A plain node
+## the hub builds; it only reports choices, and the hub acts on them.
 
 signal new_game_requested
 signal continue_requested
 
+## Backs out of the overwrite question.
+const CANCEL_ACTION: StringName = &"pause"
 ## Above the hub, below the System message corner (layer 3).
 const LAYER: int = 2
 const DIM_COLOR: Color = Color(0.0, 0.0, 0.0, 0.5)
@@ -46,6 +49,12 @@ func close() -> void:
 ## Whether the overwrite question is on screen.
 func is_confirming() -> bool:
 	return visible and _confirm.visible
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if is_confirming() and event.is_action_pressed(CANCEL_ACTION) and not event.is_echo():
+		get_viewport().set_input_as_handled()
+		_show_menu()
 
 
 func _on_new_game() -> void:

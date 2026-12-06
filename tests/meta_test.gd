@@ -137,7 +137,9 @@ func _check_hub(t: TestUtils) -> void:
 	var window: StatusWindow = hub.status_window
 	t.check(window.plus_buttons.size() == StatCalc.PERMANENT_STATS.size(), "the status window has a + per stat")
 	t.check(window.first_enabled_button() == null, "with no points every + is disabled")
-	t.check(hub.first_open_gate_button().has_focus(), "with nothing to spend, the first open gate has focus")
+	hub.toggle_status()
+	t.check(hub.status_panel.visible and hub.status_panel.close_button.has_focus(),
+		"with nothing to spend, the status pop-up focuses Close")
 	Meta.state.award_points(1)
 	t.check(window.first_enabled_button() != null, "an awarded point enables the + buttons")
 	t.check(window.points_label.text == StatusWindow.POINTS_FORMAT % 1, "the window shows the unspent point")
@@ -161,7 +163,8 @@ func _check_scene_flow(t: TestUtils) -> void:
 	t.check(current_scene is Hub, "go_to_hub opens the hub")
 	if current_scene is Hub:
 		var hub: Hub = current_scene
-		hub.first_open_gate_button().pressed.emit()
+		hub.open_gate(ContentDB.campaign_gates()[0].id)
+		hub.gate_panel.enter_button.pressed.emit()
 		t.check(hub.dialogue.is_playing(), "a gate with an unseen intro plays it first")
 		hub.dialogue.skip()
 		await _frames(SCENE_CHANGE_FRAMES)

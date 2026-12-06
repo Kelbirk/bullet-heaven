@@ -4,30 +4,102 @@
 		{
 			"id": "prologue",
 			"lines": [
-				{ "speaker": "narrator", "text": "[Placeholder] Prologue line 1." },
-				{ "speaker": "protagonist", "text": "[Placeholder] Prologue line 2." },
-				{ "speaker": "king", "text": "[Placeholder] Prologue line 3." },
-				{ "speaker": "system", "text": "[Placeholder] Prologue line 4." }
+				{
+					"speaker": "narrator",
+					"text": "[Placeholder] Prologue line 1."
+				},
+				{
+					"speaker": "protagonist",
+					"text": "[Placeholder] Prologue line 2."
+				},
+				{
+					"speaker": "king",
+					"text": "[Placeholder] Prologue line 3."
+				},
+				{
+					"speaker": "system",
+					"text": "[Placeholder] Prologue line 4."
+				}
 			],
-			"sets_flags": ["saw_status_window"]
+			"sets_flags": [
+				"saw_status_window"
+			]
 		},
 		{
 			"id": "ch01_intro",
 			"lines": [
-				{ "speaker": "instructor", "text": "[Placeholder] Chapter 1 intro line 1." },
-				{ "speaker": "protagonist", "text": "[Placeholder] Chapter 1 intro line 2." },
-				{ "speaker": "instructor", "text": "[Placeholder] Chapter 1 intro line 3." }
+				{
+					"speaker": "instructor",
+					"text": "[Placeholder] Chapter 1 intro line 1."
+				},
+				{
+					"speaker": "protagonist",
+					"text": "[Placeholder] Chapter 1 intro line 2."
+				},
+				{
+					"speaker": "instructor",
+					"text": "[Placeholder] Chapter 1 intro line 3."
+				}
 			],
 			"sets_flags": []
 		},
 		{
 			"id": "ch01_outro",
 			"lines": [
-				{ "speaker": "king", "text": "[Placeholder] Chapter 1 outro line 1." },
-				{ "speaker": "protagonist", "text": "[Placeholder] Chapter 1 outro line 2." },
-				{ "speaker": "narrator", "text": "[Placeholder] Chapter 1 outro line 3." }
+				{
+					"speaker": "king",
+					"text": "[Placeholder] Chapter 1 outro line 1."
+				},
+				{
+					"speaker": "protagonist",
+					"text": "[Placeholder] Chapter 1 outro line 2."
+				},
+				{
+					"speaker": "narrator",
+					"text": "[Placeholder] Chapter 1 outro line 3."
+				}
 			],
-			"sets_flags": ["ch01_complete"]
+			"sets_flags": [
+				"ch01_complete"
+			]
+		},
+		{
+			"id": "hub_king_01",
+			"lines": [
+				{
+					"speaker": "king",
+					"text": "[Placeholder] King hub talk line 1."
+				},
+				{
+					"speaker": "protagonist",
+					"text": "[Placeholder] King hub talk line 2."
+				}
+			],
+			"sets_flags": []
+		},
+		{
+			"id": "hub_instructor_01",
+			"lines": [
+				{
+					"speaker": "instructor",
+					"text": "[Placeholder] Instructor hub talk line 1."
+				},
+				{
+					"speaker": "protagonist",
+					"text": "[Placeholder] Instructor hub talk line 2."
+				}
+			],
+			"sets_flags": []
+		},
+		{
+			"id": "hub_instructor_02",
+			"lines": [
+				{
+					"speaker": "instructor",
+					"text": "[Placeholder] Instructor hub talk after Chapter 1, line 1."
+				}
+			],
+			"sets_flags": []
 		}
 	]
 }

@@ -89,9 +89,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## The name of the first keyboard key bound to dismiss_message, or "" if there is none.
 static func dismiss_key_name() -> String:
-	if not InputMap.has_action(DISMISS_ACTION):
+	return action_key_name(DISMISS_ACTION)
+
+
+## The name of the first keyboard key bound to an input action, or "" if there is none (for
+## key hints such as the hub's interact prompt).
+static func action_key_name(action: StringName) -> String:
+	if not InputMap.has_action(action):
 		return ""
-	for event: InputEvent in InputMap.action_get_events(DISMISS_ACTION):
+	for event: InputEvent in InputMap.action_get_events(action):
 		if event is InputEventKey:
 			var key: InputEventKey = event
 			return OS.get_keycode_string(key.physical_keycode)

@@ -188,6 +188,16 @@ func next_hub_scene() -> StringName:
 	return &""
 
 
+## What a hub character says when talked to: the last of its scenes whose flag is set (or
+## that needs none), or empty if none is available.
+func talk_scene(npc: HubNpc) -> StringName:
+	for i: int in range(npc.scenes.size() - 1, -1, -1):
+		var needs: StringName = npc.scene_flags[i] if i < npc.scene_flags.size() else &""
+		if needs == &"" or flag(String(needs)):
+			return npc.scenes[i]
+	return &""
+
+
 ## scene_id if it names a known scene not seen yet, else empty.
 func _unseen(scene_id: StringName) -> StringName:
 	if scene_id == &"" or has_seen(scene_id) or not StoryManager.has_scene(scene_id):

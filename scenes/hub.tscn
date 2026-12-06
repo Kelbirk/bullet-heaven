@@ -1,8 +1,19 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/hub.gd" id="1_qssp3"]
+[ext_resource type="Script" path="res://scripts/systems/arena_grid.gd" id="2_hgrid"]
+[ext_resource type="Script" path="res://scripts/ui/hub_world.gd" id="3_hworld"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="4_hplayer"]
 
-[node name="Hub" type="Control" unique_id=65850643]
-layout_mode = 3
-anchors_preset = 0
+[node name="Hub" type="Node2D" unique_id=65850643]
 script = ExtResource("1_qssp3")
+
+[node name="ArenaGrid" type="Node2D" parent="."]
+script = ExtResource("2_hgrid")
+
+[node name="HubWorld" type="Node2D" parent="."]
+script = ExtResource("3_hworld")
+
+[node name="Player" parent="." instance=ExtResource("4_hplayer")]
+
+[node name="Camera2D" type="Camera2D" parent="."]

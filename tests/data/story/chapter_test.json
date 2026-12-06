@@ -4,19 +4,61 @@
 		{
 			"id": "test_intro",
 			"lines": [
-				{ "speaker": "instructor", "text": "Test intro line 1." },
-				{ "speaker": "protagonist", "text": "Test intro line 2." }
+				{
+					"speaker": "instructor",
+					"text": "Test intro line 1."
+				},
+				{
+					"speaker": "protagonist",
+					"text": "Test intro line 2."
+				}
 			],
-			"sets_flags": ["test_intro_flag"]
+			"sets_flags": [
+				"test_intro_flag"
+			]
 		},
 		{
 			"id": "test_outro",
 			"lines": [
-				{ "speaker": "king", "text": "Test outro line 1." },
-				{ "speaker": "narrator", "text": "Test outro line 2." },
-				{ "speaker": "protagonist", "text": "Test outro line 3." }
+				{
+					"speaker": "king",
+					"text": "Test outro line 1."
+				},
+				{
+					"speaker": "narrator",
+					"text": "Test outro line 2."
+				},
+				{
+					"speaker": "protagonist",
+					"text": "Test outro line 3."
+				}
 			],
-			"sets_flags": ["test_outro_flag", "test_second_flag"]
+			"sets_flags": [
+				"test_outro_flag",
+				"test_second_flag"
+			]
+		},
+		{
+			"id": "test_talk_01",
+			"lines": [
+				{
+					"speaker": "instructor",
+					"text": "Test talk line 1."
+				}
+			],
+			"sets_flags": [
+				"test_talk_flag"
+			]
+		},
+		{
+			"id": "test_talk_02",
+			"lines": [
+				{
+					"speaker": "instructor",
+					"text": "Test talk after the outro."
+				}
+			],
+			"sets_flags": []
 		}
 	]
 }

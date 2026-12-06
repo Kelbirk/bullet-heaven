@@ -21,7 +21,6 @@
 	"pause_title": "[Paused]",
 	"resume": "Resume",
 	"leave_gate": "Leave Gate",
-	"gate_select_title": "[Gate Select]",
 	"gate_entry": "Rank {rank}  {name}{status}",
 	"gate_status_cleared": "  (Cleared)",
 	"gate_status_locked": "  (Locked)",
@@ -32,5 +31,17 @@
 	"confirm_yes": "Overwrite",
 	"confirm_no": "Cancel",
 	"dialogue_next": "Next",
-	"dialogue_skip": "Skip"
+	"dialogue_skip": "Skip",
+	"gate_locked": "[Locked] Clear {gate} first",
+	"prompt_talk": "[{key}] Talk",
+	"prompt_gate": "[{key}] Gate",
+	"gate_reward_first": "First clear: stat points +{points}",
+	"gate_reward_skill": "First clear: skill {skill}",
+	"gate_reward_repeat": "Repeat clear: stat points +{points}",
+	"gate_enter": "Enter Gate",
+	"gate_cancel": "Cancel",
+	"status_close": "Close",
+	"hub_menu_title": "[Menu]",
+	"return_to_title": "Return to Title",
+	"quit_game": "Quit Game"
 }
