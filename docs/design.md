@@ -169,7 +169,7 @@ res://  (the repository root)
     resources/      weapon_data.gd, enemy_data.gd, upgrade_data.gd,
                     wave_data.gd, gate_data.gd, hub_layout.gd, hub_npc.gd (M11)
     systems/        enemy_manager.gd, projectile_manager.gd, spawner.gd,
-                    xp_manager.gd, upgrade_manager.gd, weapon_system.gd,
+                    xp_manager.gd, upgrade_manager.gd, weapon_system.gd, weapon_fx.gd (M12),
                     story_manager.gd, system_messages.gd,
                     spatial_hash.gd, content_db.gd (id lookup at startup),
                     stat_calc.gd (effective-stat formulas), enemy_behaviors.gd,
@@ -180,7 +180,8 @@ res://  (the repository root)
                     pause_menu.gd, results_panel.gd, message_panel.gd, title_panel.gd,
                     hub_world.gd, gate_panel.gd, status_panel.gd, hub_menu.gd (M11)
   scenes/           the six scenes above
-  tests/            smoke_test.gd, story_test.gd, hub_test.gd (M11), validate_data.gd, bench.gd,
+  tests/            smoke_test.gd, story_test.gd, hub_test.gd (M11), weapon_kinds_test.gd (M12),
+                    validate_data.gd, bench.gd,
                     test_utils.gd, run_all.sh
     data/           test_gate.tres, test_gate_locked.tres, test_boss.tres, test_enemy.tres, ...
                     (test-only content, never shown in the hub)
@@ -212,7 +213,7 @@ enum Kind { PROJECTILE, ORBIT, PULSE }
 @export var area: float = 0.0          # ORBIT: orbit distance. PULSE: blast radius. Scaled by Intellect.
 @export var pierce: int = 0            # extra enemies a shot passes through
 @export var color: Color = Color.WHITE
-PROJECTILE weapons aim at the nearest enemy; with no enemy in range they fire in the player's facing direction.
+PROJECTILE weapons aim at the nearest enemy; with no enemy in range they fire in the player's facing direction. ORBIT weapons (from M12) keep count bodies circling the player at area px, turning speed degrees/s; a body damages an enemy it overlaps, and the same weapon hits that enemy again only after cooldown. PULSE weapons (from M12) go off every cooldown, damaging every enemy whose body reaches within area px, and the blast shows for lifetime. Orbit angles, re-hit timers and pulse timers live in RunState; orbit and pulse damage lands in the Collide step, and weapon_fx.gd draws both in one _draw().
 # scripts/resources/enemy_data.gd
 class_name EnemyData extends Resource
 enum Behavior { CHASE, CHARGER, RANGED, TANK }
@@ -248,7 +249,7 @@ enum Op { ADD, MULTIPLY }
 @export var weight: float = 1.0        # relative chance of being offered
 @export var grants_weapon: StringName  # if set, picking this card adds that weapon to the run; stat/op/amount are ignored
 Player stats an upgrade may target with &"player": move_speed, max_hp, regen, pickup_radius, crit_chance, xp_gain.
-Each run starts with magic_bolt only. Every other unlocked skill appears as a grants_weapon card (max_stacks 1). Upgrades that target a weapon the run does not own are never offered.
+Each run starts with magic_bolt only. Every other unlocked skill appears as a grants_weapon card (max_stacks 1); a skill that is not unlocked never does (unlocked skills are copied into RunState at run start). Upgrades that target a weapon the run does not own are never offered. The bandit camp's first clear unlocks orbit_blades; arcane_pulse waits for a later gate.
 # scripts/resources/wave_data.gd  (the entries of a gate's waves list)
 class_name WaveData extends Resource
 @export var start_time: float          # seconds into the run
@@ -414,7 +415,7 @@ Data validation (tests/validate_data.gd; covers data/ and tests/data/)
 • Every enemy_id in a gate's waves, and every gate boss_id, exists in data/enemies/.
 • Every upgrade target is a known weapon id or player, and every stat exists on its target (for player, one of the listed player stats). Every grants_weapon is a known weapon id.
 • Every scene id is unique across chapter files, and story_config.json's start_scene exists.
-• No resource has a zero or negative cooldown, speed, or HP.
+• No resource has a zero or negative cooldown, speed, or HP. Every ORBIT and PULSE weapon has an area above 0.
 • Every gate's intro_chapter, outro_chapter, loss_chapter, and requires ids exist, and the requires chain has no cycle.
 • Every chapter's speaker ids exist in characters.json, every scene has at least one line, and every character has a display_name and a valid color.
 • From M11: every campaign gate is placed in the hub layout exactly once, every hub character and scene id exists, everything sits inside the bounds, and nothing overlaps.
@@ -445,6 +446,7 @@ Build in seven vertical slices, in this order. Each slice is committed, playtest
     M11 Walkable hub: HubLayout data, movement within bounds, gate portals with the gate panel, characters to talk to, the status window as a centered pop-up, interact and status actions. Test (hub_test.gd): walk, talk, enter a gate, locked gates, the status pop-up stops movement.
 6.  Content. The remaining weapon kinds, 4 enemy types, and the gate's wave list. Done when data validation passes and a scripted 10-minute gate run completes without errors.
     M12 Orbit and pulse weapons, their upgrades, grants_weapon cards.
+    M12b Necromancer skill (decided Dec 7, 2026; brings bound allies forward from "later"): a RAISE weapon kind and an array-based ally manager. Every cooldown it raises the most recent corpse within area px of the player while fewer than count allies are alive; bosses never rise. An ally keeps its enemy type's HP, speed and size in a tinted color, hits for the skill's damage (so Might and upgrades apply), chases the nearest enemy, and fades after lifetime seconds. Enemies attack whichever is nearer, the player or an ally. Dead allies drop no XP.
     M13 4 enemy behaviors, hostile projectiles, the full bandit-camp wave list and boss; scripted 600 s headless run.
 7.  Scale and polish. Enemy counts up to the performance ceiling, hit flashes, screen shake, damage numbers, pause menu, results panel, restart. Done when bench.gd passes and you confirm 60 FPS with 150 enemies in your own playtest, and that fights still read clearly.
     M14 Benchmark, hit flash, screen shake, damage numbers, pause menu polish (the minimal menu with Resume and Leave Gate arrives in M9).

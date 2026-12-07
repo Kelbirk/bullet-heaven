@@ -9,13 +9,14 @@ const OFFER_COUNT: int = 3
 const FALLBACK_HEAL_FRACTION: float = 0.2
 
 
-## Whether upgrade can be offered to this run: under max_stacks, and for a weapon card, a
-## weapon the run does not own yet; for a stat card, the player or a weapon the run owns.
+## Whether upgrade can be offered to this run: under max_stacks, and for a weapon card, an
+## unlocked skill the run does not own yet; for a stat card, the player or a weapon the run owns.
 static func is_eligible(state: RunState, upgrade: UpgradeData) -> bool:
 	if state.stacks_of(upgrade.id) >= upgrade.max_stacks:
 		return false
 	if upgrade.grants_weapon != &"":
 		return ContentDB.weapon(upgrade.grants_weapon) != null \
+			and state.unlocked_skills.has(upgrade.grants_weapon) \
 			and not state.weapons.has(upgrade.grants_weapon)
 	return upgrade.target == StatCalc.PLAYER_TARGET or state.weapons.has(upgrade.target)
 

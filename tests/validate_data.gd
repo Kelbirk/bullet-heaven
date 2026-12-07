@@ -2,7 +2,7 @@ extends SceneTree
 ## Data validation (docs/design.md, "Testing"): covers data/ and tests/data/.
 ## Grows as content types arrive; M2 checks enemies, M4 weapons, M6 upgrades, M7 the save,
 ## M8 the System message templates, M9 gates, M10 story scenes and characters,
-## M11 hub layouts.
+## M11 hub layouts, M12 weapon areas.
 ## Run: godot --headless --path . --script tests/validate_data.gd
 
 const ENEMY_DIRS: PackedStringArray = ["res://data/enemies/", "res://tests/data/"]
@@ -112,6 +112,8 @@ func _check_weapon(t: TestUtils, w: WeaponData, path: String,
 	t.check(w.radius > 0.0, "%s: radius > 0" % path)
 	t.check(w.count >= 1, "%s: count >= 1" % path)
 	t.check(w.pierce >= 0, "%s: pierce >= 0" % path)
+	t.check(w.kind == WeaponData.Kind.PROJECTILE or w.area > 0.0,
+		"%s: an ORBIT or PULSE weapon has area > 0" % path)
 
 
 func _check_upgrade(t: TestUtils, u: UpgradeData, path: String,

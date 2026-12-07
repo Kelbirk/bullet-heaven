@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UpgradeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_data.gd" id="1_upg01"]
+
+[resource]
+script = ExtResource("1_upg01")
+id = &"pulse_area"
+display_name = "[Placeholder] Arcane Pulse: Expanse"
+description = "+20 blast radius"
+target = &"arcane_pulse"
+stat = &"area"
+op = 0
+amount = 20.0
+max_stacks = 4
+weight = 0.8

@@ -33,6 +33,7 @@ var paused_by_menu: bool = false
 @onready var gems: XpManager = $XpManager
 @onready var enemies: EnemyManager = $EnemyManager
 @onready var projectiles: ProjectileManager = $ProjectileManager
+@onready var weapon_fx: WeaponFx = $WeaponFx
 @onready var player: Player = $Player
 @onready var camera: Camera2D = $Camera2D
 @onready var hud: Hud = $HUD
@@ -75,7 +76,7 @@ func _physics_process(delta: float) -> void:
 ## Starts a run from scratch: a fresh RunState with a copy of the permanent stats, no enemies,
 ## projectiles or gems, the player back at the origin.
 func start_run() -> void:
-	run_state = RunState.new(Meta.state.stats_snapshot())
+	run_state = RunState.new(Meta.state.stats_snapshot(), Meta.state.unlocked_skills())
 	spawner = Spawner.new(schedule, run_state.spawn_seed)
 	enemies.clear()
 	projectiles.clear()
@@ -112,7 +113,8 @@ func step(delta: float) -> void:
 	camera.position = player.position
 	# 4. Fire
 	weapons.fire(delta, run_state, player.position, player.facing, enemies, projectiles)
-	# 5. Collide (projectile damage lands here; dead enemies stay until Resolve)
+	# 5. Collide (weapon damage lands here; dead enemies stay until Resolve)
+	weapons.strike(run_state, player.position, enemies)
 	projectiles.collide(enemies)
 	var contact: float = enemies.touching_damage(player.position, Player.RADIUS)
 	# 6. Resolve (kills first, so a run that ends this step reports them)
@@ -263,5 +265,8 @@ func _render() -> void:
 	gems.queue_redraw()
 	enemies.queue_redraw()
 	projectiles.queue_redraw()
+	weapon_fx.state = run_state
+	weapon_fx.origin = player.position
+	weapon_fx.queue_redraw()
 	player.queue_redraw()
 

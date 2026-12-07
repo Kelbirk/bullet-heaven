@@ -1,7 +1,7 @@
 class_name WeaponData
 extends Resource
 ## One weapon, a "skill" in the story (docs/design.md, "Data format"). One .tres per weapon
-## in data/weapons/. Only PROJECTILE has code so far; ORBIT and PULSE arrive in M12.
+## in data/weapons/. weapon_system.gd says how each Kind uses the fields.
 
 enum Kind { PROJECTILE, ORBIT, PULSE }
 
@@ -14,7 +14,7 @@ enum Kind { PROJECTILE, ORBIT, PULSE }
 @export var skill_rank: StringName = &"E"
 @export var kind: Kind = Kind.PROJECTILE
 @export var damage: float = 5.0
-## Seconds between shots.
+## Seconds between shots or pulses. ORBIT: seconds before a body hits the same enemy again.
 @export var cooldown: float = 1.0
 ## Projectiles per shot, or orbiting bodies.
 @export var count: int = 1

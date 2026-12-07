@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/weapon_data.gd" id="1_wpn01"]
+
+[resource]
+script = ExtResource("1_wpn01")
+id = &"arcane_pulse"
+fantasy_name = "[Placeholder] Arcane Pulse"
+real_name = "[Placeholder] Concussive Emitter"
+kind = 2
+damage = 8.0
+cooldown = 2.5
+lifetime = 0.3
+radius = 1.0
+area = 110.0
+color = Color(0.75, 0.5, 1, 1)

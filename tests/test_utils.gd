@@ -84,8 +84,7 @@ static func skip_opening() -> void:
 ## Takes every weapon away from the current run, for tests of enemies or contact damage
 ## that must not be shot. start_run() gives the starting weapon back.
 static func disarm(game: Game) -> void:
-	game.run_state.weapons.clear()
-	game.run_state.weapon_cooldowns.clear()
+	game.run_state.remove_all_weapons()
 	game.projectiles.clear()
 
 

@@ -1,8 +1,8 @@
 extends SceneTree
 ## M6 checks: effective stats ((base + ADD) × MULTIPLY, floors), weighted distinct offers that
-## repeat for a seed, eligibility (max_stacks, unowned weapons, grants_weapon), injected XP
-## opening the menu and pausing, a pick changing the stat it names, one menu per pending level,
-## the heal when nothing is left to offer, regen, and a restart that clears it all.
+## repeat for a seed, eligibility (max_stacks, unowned weapons, grants_weapon only for unlocked
+## skills), injected XP opening the menu and pausing, a pick changing the stat it names, one
+## menu per pending level, the heal when nothing is left to offer, regen, and a restart that clears it all.
 ## Run: godot --headless --path . --script tests/upgrade_test.gd
 
 const TEST_DATA_DIR: String = "res://tests/data/"
@@ -104,11 +104,14 @@ func _check_weighted(t: TestUtils) -> void:
 
 
 func _check_eligibility(t: TestUtils) -> void:
-	var state: RunState = RunState.new()
+	t.check(not GRANT_ID in _ids(UpgradeManager.eligible(RunState.new())),
+		"a grants_weapon card for a skill that is not unlocked is not eligible")
+	var unlocked: Array[StringName] = [RunState.START_WEAPON_ID, TEST_WEAPON_ID]
+	var state: RunState = RunState.new({}, unlocked)
 	var ids: Array[StringName] = _ids(UpgradeManager.eligible(state))
 	t.check(BOLT_DAMAGE_ID in ids and MAX_HP_ID in ids, "owned-weapon and player upgrades are eligible")
 	t.check(not TEST_DAMAGE_ID in ids, "an upgrade for a weapon the run lacks is not eligible")
-	t.check(GRANT_ID in ids, "a grants_weapon card for a weapon the run lacks is eligible")
+	t.check(GRANT_ID in ids, "a grants_weapon card for an unlocked skill the run lacks is eligible")
 	t.check(_ids(UpgradeManager.offers(RunState.new())) == _ids(UpgradeManager.offers(RunState.new())),
 		"two fresh runs get the same first offer")
 	UpgradeManager.apply(state, ContentDB.upgrade(GRANT_ID))

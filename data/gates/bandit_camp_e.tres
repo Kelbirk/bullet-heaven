@@ -21,5 +21,6 @@ duration = 120.0
 waves = Array[ExtResource("2_wave")]([SubResource("Resource_thugs")])
 boss_id = &"bandit_chief"
 reward_stat_points = 3
+reward_skill_id = &"orbit_blades"
 intro_chapter = &"ch01_intro"
 outro_chapter = &"ch01_outro"

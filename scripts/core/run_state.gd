@@ -53,8 +53,16 @@ var spawn_seed: int = SPAWN_SEED
 var invuln_left: float = 0.0
 ## Owned weapon ids, in the order they were gained.
 var weapons: Array[StringName] = []
-## Seconds until each owned weapon fires next; parallel to weapons.
+## Seconds until each owned weapon fires next; parallel to weapons. ORBIT weapons do not use it.
 var weapon_cooldowns: PackedFloat32Array = []
+## ORBIT: angle of the first body in radians; parallel to weapons.
+var orbit_angles: PackedFloat32Array = []
+## ORBIT: enemy uid → seconds until this weapon's bodies may hit it again; parallel to weapons.
+var orbit_rehit: Array[Dictionary] = []
+## PULSE: seconds the last blast stays on screen; parallel to weapons.
+var pulse_show_left: PackedFloat32Array = []
+## PULSE: weapon slots that went off in this step's Fire step; their damage lands in Collide.
+var pulses_due: PackedInt32Array = []
 ## Each owned weapon's effective stats (a copy of its WeaponData with upgrades applied),
 ## rebuilt by refresh_stats() whenever an upgrade is picked.
 var weapon_stats: Dictionary[StringName, WeaponData] = {}
@@ -89,12 +97,17 @@ var boss_spawned: bool = false
 var boss_uid: int = NO_BOSS
 ## Permanent stats (stat name → value), copied at run start; a run never writes back to them.
 var stats: Dictionary[StringName, int] = {}
+## Unlocked skill ids, copied at run start: only these appear as grants_weapon cards.
+var unlocked_skills: Array[StringName] = []
 
 
 ## permanent_stats: stat name → value, from Meta.state.stats_snapshot(). Copied, so later changes
 ## to the dictionary passed in never reach this run. Empty means every stat at its start value.
-func _init(permanent_stats: Dictionary[StringName, int] = {}) -> void:
+## skills: unlocked skill ids, from Meta.state.unlocked_skills(); also copied.
+func _init(permanent_stats: Dictionary[StringName, int] = {},
+		skills: Array[StringName] = []) -> void:
 	stats = permanent_stats.duplicate()
+	unlocked_skills = skills.duplicate()
 	ContentDB.ensure_loaded()
 	upgrade_rng.seed = UPGRADE_SEED
 	add_weapon(START_WEAPON_ID)
@@ -104,7 +117,21 @@ func _init(permanent_stats: Dictionary[StringName, int] = {}) -> void:
 func add_weapon(id: StringName) -> void:
 	weapons.append(id)
 	weapon_cooldowns.append(0.0)
+	orbit_angles.append(0.0)
+	orbit_rehit.append({})
+	pulse_show_left.append(0.0)
 	refresh_stats()
+
+
+## Takes every weapon away from the run (tests of enemies or damage that must not be shot).
+func remove_all_weapons() -> void:
+	weapons.clear()
+	weapon_cooldowns.clear()
+	orbit_angles.clear()
+	orbit_rehit.clear()
+	pulse_show_left.clear()
+	pulses_due.clear()
+	weapon_stats.clear()
 
 
 ## Times the upgrade with this id has been picked this run.
