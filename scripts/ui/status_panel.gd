@@ -5,7 +5,7 @@ extends CanvasLayer
 ## action, or pause to close). Keeps focus on something usable while open: the focused button
 ## unless a spend just disabled it, else the first + that can spend, else Close.
 
-## Above the hub, below the System message corner (layer 3).
+## Above the hub, below the System message queue (layer 3).
 const LAYER: int = 2
 const DIM_COLOR: Color = Color(0.0, 0.0, 0.0, 0.5)
 

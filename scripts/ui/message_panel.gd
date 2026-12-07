@@ -1,15 +1,14 @@
 class_name MessagePanel
 extends CanvasLayer
-## The System message corner (docs/design.md, "Defaults to tune"): a plain node in main.tscn (the
-## hub makes its own) that draws a SystemMessages queue in the top-right corner. Status updates
-## stay until the dismiss_message action (F, gamepad Y) removes the oldest, and show the key as a
-## hint; level-ups close when their upgrade is picked (game.gd calls close()). Never pauses the
-## tree and never takes focus; keeps working while paused, above the upgrade menu.
+## The System message queue (docs/design.md, "Defaults to tune"): a plain node in main.tscn (the
+## hub makes its own) that draws a SystemMessages queue in the middle of the screen.
+## Messages stay until the dismiss_message action (F, gamepad Y) removes the oldest, and show
+## the key as a hint. Never pauses the tree and never takes focus; keeps working while paused,
+## above the upgrade menu.
 
 const DISMISS_ACTION: StringName = &"dismiss_message"
-## Drawn above the upgrade menu (layer 2), so a level-up shows over the cards.
+## Drawn above the upgrade menu (layer 2), so a status update stays readable over the cards.
 const LAYER: int = 3
-const MARGIN: float = 16.0
 const SEPARATION: int = 8
 const MESSAGE_MIN_WIDTH: float = 280.0
 const LINE_FORMAT: String = "%s  %s"
@@ -35,18 +34,9 @@ func post(id: StringName, args: Dictionary = {}) -> void:
 	refresh()
 
 
-## The player's dismiss: removes the oldest status update on screen (not a level-up). Returns
-## false if there was none.
+## The player's dismiss: removes the oldest message. Returns false if there was none.
 func dismiss() -> bool:
 	var removed: bool = queue.dismiss()
-	if removed:
-		refresh()
-	return removed
-
-
-## Removes the oldest message that closes on this rule (see SystemMessages.close()).
-func close(rule: StringName) -> bool:
-	var removed: bool = queue.close(rule)
 	if removed:
 		refresh()
 	return removed
@@ -66,14 +56,13 @@ func refresh() -> void:
 			rows.remove_child(child)
 			child.queue_free()
 	var hint: String = SystemMessages.text(&"dismiss_hint", { "key": key_name })
-	for message: SystemMessages.Message in queue.shown_messages():
+	for message: String in queue.shown():
 		var box: PanelContainer = PanelContainer.new()
 		box.custom_minimum_size.x = MESSAGE_MIN_WIDTH
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var label: Label = Label.new()
-		label.text = message.text
-		if message.closes_on == SystemMessages.CLOSE_DISMISS:
-			label.text = LINE_FORMAT % [message.text, hint]
+		label.text = LINE_FORMAT % [message, hint]
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(label)
 		rows.add_child(box)
 	rows.move_child(waiting_label, -1)
@@ -106,13 +95,13 @@ static func action_key_name(action: StringName) -> String:
 
 func _build() -> void:
 	rows = VBoxContainer.new()
-	rows.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE,
-		roundi(MARGIN))
-	rows.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	rows.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	rows.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	rows.grow_vertical = Control.GROW_DIRECTION_BOTH
 	rows.alignment = BoxContainer.ALIGNMENT_BEGIN
 	rows.add_theme_constant_override(&"separation", SEPARATION)
 	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(rows)
 	waiting_label = Label.new()
-	waiting_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	waiting_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rows.add_child(waiting_label)

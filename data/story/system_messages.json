@@ -1,8 +1,4 @@
 {
-	"level_up": {
-		"text": "[Level Up] Lv.{level}",
-		"closes_on": "level_picked"
-	},
 	"boss_spawn": "[Warning] Gate boss detected",
 	"gate_cleared": "[Gate Cleared] Stat points +{points}",
 	"defeat": "[Defeat] Stat points +{points}",

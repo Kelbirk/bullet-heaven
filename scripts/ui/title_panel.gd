@@ -10,7 +10,7 @@ signal continue_requested
 
 ## Backs out of the overwrite question.
 const CANCEL_ACTION: StringName = &"pause"
-## Above the hub, below the System message corner (layer 3).
+## Above the hub, below the System message queue (layer 3).
 const LAYER: int = 2
 const DIM_COLOR: Color = Color(0.0, 0.0, 0.0, 0.5)
 const PANEL_MIN_SIZE: Vector2 = Vector2(360.0, 180.0)

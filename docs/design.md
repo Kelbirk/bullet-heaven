@@ -8,7 +8,7 @@ In scope for the first playable
 • 4 enemy types and timed waves that scale up over a 10-minute gate run, ending in one gate boss.
 • XP gems, level-ups, and a 3-choice upgrade screen.
 • A status window with permanent stat points that carry over between runs.
-• System messages: pop-ups for level-ups, boss spawns, and results, written in the System's voice.
+• System messages: pop-ups for boss spawns, results and other status updates, written in the System's voice (level-ups are announced by the upgrade menu's title).
 • A save file holding stats, unlocked skills, cleared gates, and story progress.
 • A prologue (the summoning) and Chapter 1: dialogue scenes plus the first bandit-camp training gate, so the story and the run loop are tested together.
 • HUD (health, XP bar, timer), pause, game over, restart.
@@ -42,7 +42,7 @@ Stat points
 Five permanent stats, spent between runs
 Yes
 Level-up pop-ups
-The System messages queue
+The upgrade menu's [Level Up] title
 Yes
 Ranked dungeons
 Gates (GateData) with E to S ranks
@@ -311,7 +311,7 @@ The hub is a walkable area like a gate run: the same player scene, move speed, c
 • Characters stand in the hub as colored circles with their names, and a ! when they have a scene the player has not seen. Interact plays that character's newest available scene in the dialogue box.
 • The status window is a centered pop-up, opened and closed with the status action (Tab, gamepad Back), and also closed with the pause action or its Close button. Stat points are spent there. The status action is read before the GUI, so Tab does not move focus inside the pop-up.
 • The pause action (Esc, gamepad Start) closes an open status window, gate panel or hub menu, skips a playing scene, and while walking opens the hub menu: a centered panel with Resume, Return to Title (the title panel again, over the hub) and Quit Game. Nothing pauses the tree in the hub; it only stops movement.
-• Movement stops while the dialogue box, the status window, the gate panel, the hub menu or the title panel is open. System messages stay in the corner.
+• Movement stops while the dialogue box, the status window, the gate panel, the hub menu or the title panel is open. System messages stay in the middle of the screen.
 • New input actions: interact (E, gamepad A) and status (Tab, gamepad Back).
 • hub.gd exposes step(delta), like game.gd, so tests move the player directly. hub_world.gd draws the floor, gates and characters in one _draw() and finds the nearest thing in interact range.
 Layout is data, not code: data/hub/hub_layout.tres is a HubLayout resource.
@@ -328,7 +328,7 @@ class_name HubNpc extends Resource
 @export var scenes: Array[StringName] = []   # scene ids, oldest first
 @export var scene_flags: Array[StringName] = []  # per scene: the flag it needs, or empty
 Talking plays the last scene in scenes whose flag is set (or empty). Placement lives in the layout rather than in GateData, so the Act 4 field base can be a second layout chosen by a flag.
-data/story/system_messages.json maps message ids to templates, e.g. { "level_up": { "text": "[Level Up] Lv.{level}", "closes_on": "level_picked" }, "boss_spawn": "[Warning] Gate boss detected", "gate_cleared": "[Gate Cleared]" }. A plain string closes on the dismiss action; an object's closes_on is "dismiss" (the default) or "level_picked".
+data/story/system_messages.json maps message ids to template strings, e.g. { "boss_spawn": "[Warning] Gate boss detected", "gate_cleared": "[Gate Cleared] Stat points +{points}" }. Every pop-up closes on the dismiss action.
 Rules for data
 • Weapons, enemies, upgrades, and gates are looked up by id once at startup into dictionaries, never by path at runtime.
 • Upgrades change a stat by name. The weapon system reads effective stats as base value plus permanent stat bonuses plus applied upgrades, so there is no per-weapon upgrade code.
@@ -356,7 +356,7 @@ Defaults to tune
 • The upgrade menu offers 3 distinct upgrades, picked by weight from those not at max_stacks.
 • A gate's waves run for its duration, then the boss spawns. The bandit-camp gate's duration is 120 s for now, while the early slices are tested and tuned; M13 sets its full wave list and length. Waves keep spawning after the boss spawns, each until its own end_time (the bandit camp's run to 600 s), and the timer keeps counting. The run ends when the boss dies (a clear), the player dies (a fail), or the player leaves from the pause menu (a fail that awards nothing). A scripted_loss gate is different: its champions cannot be killed, and it always ends in defeat, at death or when the timer runs out, followed by its loss_chapter.
 • Every run ends on a results panel with time, kills, and rewards. A first clear awards the gate's stat points, its skill unlock, and its outro scene. A repeat clear awards 1 stat point. A fail by death awards 1 stat point, so a bad run still moves the character forward. Leaving awards 0, so quitting cannot be used to farm points.
-• Level-ups, boss spawns, and results post short System messages to a corner queue (at most 4 on screen, the rest wait in order). They never pause play and never time out. Status updates (stat changes, boss warnings, results, later quests) stay until the player dismisses the oldest with the dismiss_message action (F, gamepad Y), which also works while the tree is paused. Level-up messages ignore that action and close when that level's upgrade is picked (or its fallback heal applies). Only the upgrade menu and the pause menu pause the tree. The message panel, menus and results panel use PROCESS_MODE_ALWAYS so they keep working while paused.
+• Boss spawns, results and other status updates post short System messages to a queue in the middle of the screen (at most 4 on screen, the rest wait in order). They never pause play and never time out. Status updates (stat changes, boss warnings, results, later quests) stay until the player dismisses the oldest with the dismiss_message action (F, gamepad Y), which also works while the tree is paused. Level-ups post no message: the upgrade menu's [Level Up] title already announces them. Only the upgrade menu and the pause menu pause the tree. The message panel, menus and results panel use PROCESS_MODE_ALWAYS so they keep working while paused.
 • Damage numbers are another array of rows (position, value, age) drawn in one batch, like enemies.
 • Before the reveal, the filter can glitch at low HP and in late Act 2 gates: a System message and a brief (about 0.15 s) swap to the real name and color, driven by data and not by per-gate code.
 • All run state (health, XP, level, owned weapons, applied upgrades, timer, permanent stats) lives in one RunState object. A restart creates a fresh one, so nothing leaks between runs.

@@ -10,7 +10,7 @@ signal resume_requested
 signal leave_requested
 
 const PAUSE_ACTION: StringName = &"pause"
-## Above the HUD and results panel, below the System message corner (layer 3).
+## Above the HUD and results panel, below the System message queue (layer 3).
 const LAYER: int = 2
 const PANEL_MIN_SIZE: Vector2 = Vector2(280.0, 140.0)
 const DIM_COLOR: Color = Color(0.0, 0.0, 0.0, 0.5)

@@ -8,7 +8,7 @@ extends CanvasLayer
 signal title_requested
 signal quit_requested
 
-## Above the hub, below the System message corner (layer 3).
+## Above the hub, below the System message queue (layer 3).
 const LAYER: int = 2
 const DIM_COLOR: Color = Color(0.0, 0.0, 0.0, 0.5)
 const PANEL_MIN_SIZE: Vector2 = Vector2(280.0, 160.0)

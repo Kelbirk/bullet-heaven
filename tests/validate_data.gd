@@ -57,24 +57,21 @@ func _initialize() -> void:
 	t.finish(self)
 
 
-## Every id the code uses has a non-empty template, every close rule is known, and every
-## pop-up uses the bracketed style.
+## Every template is a string, every id the code uses has a non-empty one, and every pop-up uses
+## the bracketed style.
 func _check_messages(t: TestUtils) -> void:
 	var path: String = SystemMessages.MESSAGES_PATH
 	var raw: Dictionary = SystemMessages.read_file(path)
 	t.check(not raw.is_empty(), "%s parses and has templates" % path)
 	for key: Variant in raw:
-		t.check(SystemMessages.entry_rule(raw[key]) in SystemMessages.CLOSE_RULES,
-			"%s: %s has a known closes_on" % [path, key])
+		t.check(raw[key] is String, "%s: %s is a plain string" % [path, key])
 	for id: StringName in SystemMessages.REQUIRED_IDS:
-		t.check(not SystemMessages.entry_text(raw.get(String(id), "")).is_empty(),
+		t.check(not str(raw.get(String(id), "")).is_empty(),
 			"%s has a template for %s" % [path, id])
 	for id: StringName in SystemMessages.POPUP_IDS:
 		t.check(id in SystemMessages.REQUIRED_IDS, "pop-up %s is a required id" % id)
-		t.check(SystemMessages.entry_text(raw.get(String(id), "")).begins_with("["),
+		t.check(str(raw.get(String(id), "")).begins_with("["),
 			"%s: pop-up %s starts with [" % [path, id])
-	t.check(SystemMessages.entry_rule(raw.get("level_up", "")) == SystemMessages.CLOSE_LEVEL_PICKED,
-		"%s: level_up closes on level_picked" % path)
 
 
 func _check_default_save(t: TestUtils, weapon_ids: Dictionary[StringName, String]) -> void:
