@@ -36,11 +36,11 @@ func _ready() -> void:
 	load_save()
 
 
-## Reads the save at save_path (the defaults if there is none), then unlocks the skill of every
-## cleared gate (_unlock_cleared_rewards()). Writes nothing; the next save keeps the unlocks.
+## Reads the save at save_path (the defaults if there is none), then applies the unlock rules
+## (_apply_unlocks()). Writes nothing; the next save keeps the unlocks.
 func load_save() -> void:
 	data = SaveSystem.read(save_path)
-	_unlock_cleared_rewards()
+	_apply_unlocks()
 	changed.emit()
 
 
@@ -66,6 +66,7 @@ func has_save() -> bool:
 ## Starts over: the save becomes the defaults and is written at once.
 func new_game() -> void:
 	data = SaveSystem.defaults()
+	_apply_unlocks()
 	current_gate = &""
 	_commit()
 
@@ -138,8 +139,7 @@ func is_gate_available(gate: GateData) -> bool:
 func record_clear(gate: GateData, points: int, skill_id: StringName) -> bool:
 	if not is_cleared(gate.id):
 		data["cleared_gates"].append(String(gate.id))
-	if skill_id != &"" and not unlocked_skills().has(skill_id):
-		data["unlocked_skills"].append(String(skill_id))
+	_unlock(skill_id)
 	data["stat_points_unspent"] = unspent_points() + maxi(0, points)
 	var ranked_up: bool = RANKS.find(gate.rank) > RANKS.find(StringName(rank()))
 	if ranked_up:
@@ -242,13 +242,20 @@ func _commit() -> void:
 	changed.emit()
 
 
-## Unlocks the reward_skill_id of every cleared gate the save lacks. Rewards follow the save,
-## not the run that cleared the gate, so a gate cleared before it had a skill reward (a save from
-## an older build) still unlocks it.
-func _unlock_cleared_rewards() -> void:
+## Unlocks every weapon marked starts_unlocked and the reward_skill_id of every cleared gate
+## that the save lacks. Unlocks follow the save and the data, not the run that cleared a gate, so
+## a gate cleared before it had a skill reward (a save from an older build) still unlocks it.
+func _apply_unlocks() -> void:
 	ContentDB.ensure_loaded()
+	for weapon: WeaponData in ContentDB.weapons.values():
+		if weapon.starts_unlocked:
+			_unlock(weapon.id)
 	for id: String in data["cleared_gates"]:
 		var gate: GateData = ContentDB.gate(StringName(id))
-		if gate != null and gate.reward_skill_id != &"" \
-				and not data["unlocked_skills"].has(String(gate.reward_skill_id)):
-			data["unlocked_skills"].append(String(gate.reward_skill_id))
+		if gate != null:
+			_unlock(gate.reward_skill_id)
+
+
+func _unlock(skill_id: StringName) -> void:
+	if skill_id != &"" and not data["unlocked_skills"].has(String(skill_id)):
+		data["unlocked_skills"].append(String(skill_id))

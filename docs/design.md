@@ -17,7 +17,7 @@ Out of scope until the loop is fun
 • Additional playable characters and cosmetic unlocks.
 • Settings menus and localization.
 • Real art, music, and sound effects.
-• Acts 2 to 4 and the reveal, elite enemies, bound allies, optional quests, and map variety.
+• Acts 2 to 4 and the reveal, elite enemies, bound allies from bosses (raised dead arrive early, in M12b), optional quests, and map variety.
 Performance target: 150 active enemies and 100 projectiles on screen at 60 FPS on a mid-range laptop. This is a ceiling, not a goal. Fights are tuned to stay readable, so most moments should have far fewer enemies.
 Design pillars
 Seven pillars make the game read as a power-fantasy manhwa instead of a plain survivor game. Every feature should serve at least one of them.
@@ -172,7 +172,7 @@ res://  (the repository root)
                     xp_manager.gd, upgrade_manager.gd, weapon_system.gd, weapon_fx.gd (M12),
                     story_manager.gd, system_messages.gd,
                     spatial_hash.gd, content_db.gd (id lookup at startup),
-                    stat_calc.gd (effective-stat formulas), enemy_behaviors.gd,
+                    stat_calc.gd (effective-stat formulas), enemy_behaviors.gd, ally_manager.gd (M12b),
                     gate_rewards.gd (what a clear, death or leave awards)
     entities/       player.gd, health_bar.gd
     core/           game.gd, run_state.gd, meta_state.gd, save_system.gd
@@ -180,7 +180,7 @@ res://  (the repository root)
                     pause_menu.gd, results_panel.gd, message_panel.gd, title_panel.gd,
                     hub_world.gd, gate_panel.gd, status_panel.gd, hub_menu.gd (M11)
   scenes/           the six scenes above
-  tests/            smoke_test.gd, story_test.gd, hub_test.gd (M11), weapon_kinds_test.gd (M12),
+  tests/            smoke_test.gd, story_test.gd, hub_test.gd (M11), weapon_kinds_test.gd (M12), necro_test.gd (M12b),
                     validate_data.gd, bench.gd,
                     test_utils.gd, run_all.sh
     data/           test_gate.tres, test_gate_locked.tres, test_boss.tres, test_enemy.tres, ...
@@ -198,7 +198,7 @@ Data format
 All content is defined as Godot Resource files, so adding a weapon, enemy, or upgrade means adding one .tres file and touching no code. Four resource classes define a run, and gates, story chapters, and saves add the formats below. The numbers in the examples are starting values to tune, not requirements.
 # scripts/resources/weapon_data.gd
 class_name WeaponData extends Resource
-enum Kind { PROJECTILE, ORBIT, PULSE }
+enum Kind { PROJECTILE, ORBIT, PULSE, RAISE }
 @export var id: StringName
 @export var fantasy_name: String       # the skill's name before the reveal
 @export var real_name: String          # the implant function it really is
@@ -213,7 +213,9 @@ enum Kind { PROJECTILE, ORBIT, PULSE }
 @export var area: float = 0.0          # ORBIT: orbit distance. PULSE: blast radius. Scaled by Intellect.
 @export var pierce: int = 0            # extra enemies a shot passes through
 @export var color: Color = Color.WHITE
-PROJECTILE weapons aim at the nearest enemy; with no enemy in range they fire in the player's facing direction. ORBIT weapons (from M12) keep count bodies circling the player at area px, turning speed degrees/s; a body damages an enemy it overlaps, and the same weapon hits that enemy again only after cooldown. PULSE weapons (from M12) go off every cooldown, damaging every enemy whose body reaches within area px, and the blast shows for lifetime. Orbit angles, re-hit timers and pulse timers live in RunState; orbit and pulse damage lands in the Collide step, and weapon_fx.gd draws both in one _draw().
+@export var starts_unlocked: bool = false   # unlocked in every save without a gate (M12b)
+PROJECTILE weapons aim at the nearest enemy; with no enemy in range they fire in the player's facing direction. ORBIT weapons (from M12) keep count bodies circling the player at area px, turning speed degrees/s; a body damages an enemy it overlaps, and the same weapon hits that enemy again only after cooldown. PULSE weapons (from M12) go off every cooldown, damaging every enemy whose body reaches within area px, and the blast shows for lifetime. Orbit angles, re-hit timers and pulse timers live in RunState; orbit and pulse damage lands in the Collide step, and weapon_fx.gd draws both in one _draw(). RAISE weapons (from M12b) raise the dead as allies: see "Raised allies" below.
+Raised allies (M12b). Every enemy that dies, except the gate boss, leaves a corpse for 4 seconds (ally_manager.gd, at most 64). A RAISE weapon, every cooldown, raises the newest corpse within area px of the player while fewer than count allies are alive; with nothing to raise it waits, ready, without banking casts. An ally keeps its enemy type's HP, speed and size, tinted toward the skill's color with a ring in that color, hits for the skill's damage at the time it rose, and fades after lifetime seconds. It walks to the nearest enemy and stops in contact, or back to the player when no enemy is alive. In contact, an ally hits the nearest enemy every 0.5 s and takes the touching enemies' contact damage with 0.5 s of invulnerability, like the player. Enemies go for whichever is nearer, the player or an ally. An ally's kill counts and drops XP; a dead ally drops nothing. Allies and corpses are rows in ally_manager.gd, drawn in one _draw() under the enemies. M13's hostile shots should hit allies too.
 # scripts/resources/enemy_data.gd
 class_name EnemyData extends Resource
 enum Behavior { CHASE, CHARGER, RANGED, TANK }
@@ -285,7 +287,7 @@ Permanent progress (saved to user://save.json)
   "seen_scenes": [],
   "flags": {}
 }
-On load, any key missing from the file is filled from these defaults. Also on load, every cleared gate's reward_skill_id is added to unlocked_skills, so rewards follow the save: a gate cleared before it had a skill reward still unlocks it. version drives migrations: version 1 saves counted stats from 5, so loading one subtracts 5 from each stat.
+On load, any key missing from the file is filled from these defaults. Also on load and on New Game, every weapon marked starts_unlocked and every cleared gate's reward_skill_id is added to unlocked_skills, so rewards follow the save: a gate cleared before it had a skill reward still unlocks it. version drives migrations: version 1 saves counted stats from 5, so loading one subtracts 5 from each stat.
 Story (data/story/chapter_01.json and characters.json)
 {
   "id": "ch01_awakening",
@@ -340,10 +342,10 @@ Game loop and systems
 Each frame runs the same fixed sequence, owned by game.gd, so systems never depend on node order in the scene tree. game.gd exposes step(delta: float) and calls it from _physics_process (60 Hz). Tests call step() directly with a fixed delta and scripted input, so runs are repeatable.
 1.  Input: the player node reads movement and sets its velocity.
 2.  Spawn: spawner.gd reads the wave schedule for the current run time and asks enemy_manager.gd to add enemies just outside the camera view.
-3.  Move: enemy_manager.gd steps every enemy by its behavior, with light separation between enemies using the spatial hash so they do not stack on one point. projectile_manager.gd steps every projectile along its velocity.
+3.  Move: enemy_manager.gd steps every enemy by its behavior, toward the player or a nearer ally, with light separation between enemies using the spatial hash so they do not stack on one point. ally_manager.gd steps allies and ages corpses. projectile_manager.gd steps every projectile along its velocity.
 4.  Fire: weapon_system.gd ticks each owned weapon's cooldown and asks the projectile manager for new shots.
-5.  Collide: projectiles against enemies, then enemies against the player, using distance checks on radii and a spatial hash grid (cell size about 64 px) so cost does not grow with the square of the entity count. Projectile damage is applied here, so a later shot in the same step skips an enemy already at 0 HP; dead enemies stay in the arrays, and are skipped by every query, until Resolve.
-6.  Resolve: remove enemies at 0 HP and count the kills, drop an XP gem at the enemy's position, and give the player 0.5 seconds of invulnerability after contact damage.
+5.  Collide: orbit bodies and pulses, then projectiles against enemies, then allies against enemies, then enemies against the player, using distance checks on radii and a spatial hash grid (cell size about 64 px) so cost does not grow with the square of the entity count. Projectile damage is applied here, so a later shot in the same step skips an enemy already at 0 HP; dead enemies stay in the arrays, and are skipped by every query, until Resolve.
+6.  Resolve: remove enemies at 0 HP and count the kills, leave their corpses, remove dead and expired allies, drop an XP gem at the enemy's position, and give the player 0.5 seconds of invulnerability after contact damage.
 7.  Collect: xp_manager.gd pulls gems within the magnet radius toward the player and adds XP on pickup. At most 400 gems exist; past that, new XP is added to the nearest existing gem.
 8.  Level-up: when XP reaches the threshold, pause the tree and open the upgrade menu. If several levels are gained at once, the menu opens once per pending level, one after another.
 9.  Render: managers draw all entities with batched rendering (see Core architecture).
@@ -446,7 +448,7 @@ Build in seven vertical slices, in this order. Each slice is committed, playtest
     M11 Walkable hub: HubLayout data, movement within bounds, gate portals with the gate panel, characters to talk to, the status window as a centered pop-up, interact and status actions. Test (hub_test.gd): walk, talk, enter a gate, locked gates, the status pop-up stops movement.
 6.  Content. The remaining weapon kinds, 4 enemy types, and the gate's wave list. Done when data validation passes and a scripted 10-minute gate run completes without errors.
     M12 Orbit and pulse weapons, their upgrades, grants_weapon cards.
-    M12b Necromancer skill (decided Dec 7, 2026; brings bound allies forward from "later"): a RAISE weapon kind and an array-based ally manager. Every cooldown it raises the most recent corpse within area px of the player while fewer than count allies are alive; bosses never rise. An ally keeps its enemy type's HP, speed and size in a tinted color, hits for the skill's damage (so Might and upgrades apply), chases the nearest enemy, and fades after lifetime seconds. Enemies attack whichever is nearer, the player or an ally. Dead allies drop no XP.
+    M12b Necromancer skill (decided Dec 7, 2026; brings raised allies forward from "later"): the RAISE weapon kind, raise_dead and its cards, and ally_manager.gd (see "Raised allies"). raise_dead starts unlocked (starts_unlocked) until a later gate rewards it.
     M13 4 enemy behaviors, hostile projectiles, the full bandit-camp wave list and boss; scripted 600 s headless run.
 7.  Scale and polish. Enemy counts up to the performance ceiling, hit flashes, screen shake, damage numbers, pause menu, results panel, restart. Done when bench.gd passes and you confirm 60 FPS with 150 enemies in your own playtest, and that fights still read clearly.
     M14 Benchmark, hit flash, screen shake, damage numbers, pause menu polish (the minimal menu with Resume and Leave Gate arrives in M9).

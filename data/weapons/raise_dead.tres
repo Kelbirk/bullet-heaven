@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/weapon_data.gd" id="1_wpn01"]
+
+[resource]
+script = ExtResource("1_wpn01")
+id = &"raise_dead"
+fantasy_name = "[Placeholder] Raise Dead"
+real_name = "[Placeholder] Unit Override Relay"
+kind = 3
+damage = 5.0
+cooldown = 1.5
+count = 2
+lifetime = 12.0
+area = 180.0
+color = Color(0.45, 1, 0.55, 1)
+starts_unlocked = true

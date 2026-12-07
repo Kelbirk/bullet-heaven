@@ -113,7 +113,7 @@ func _check_weapon(t: TestUtils, w: WeaponData, path: String,
 	t.check(w.count >= 1, "%s: count >= 1" % path)
 	t.check(w.pierce >= 0, "%s: pierce >= 0" % path)
 	t.check(w.kind == WeaponData.Kind.PROJECTILE or w.area > 0.0,
-		"%s: an ORBIT or PULSE weapon has area > 0" % path)
+		"%s: an ORBIT, PULSE or RAISE weapon has area > 0" % path)
 
 
 func _check_upgrade(t: TestUtils, u: UpgradeData, path: String,

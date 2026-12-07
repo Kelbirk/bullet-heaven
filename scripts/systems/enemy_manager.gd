@@ -25,8 +25,9 @@ var uids: PackedInt32Array = []
 ## Where each enemy removed by the last remove_dead() died, and the xp_value it drops.
 var death_positions: PackedVector2Array = []
 var death_xp: PackedInt32Array = []
-## The uid of each enemy removed by the last remove_dead().
+## The uid and type of each enemy removed by the last remove_dead().
 var death_uids: PackedInt32Array = []
+var death_types: Array[EnemyData] = []
 
 var _def_lookup: Dictionary[StringName, int] = {}
 var _alive_by_id: Dictionary[StringName, int] = {}
@@ -85,15 +86,24 @@ func clear() -> void:
 	death_positions.clear()
 	death_xp.clear()
 	death_uids.clear()
+	death_types.clear()
 	_alive_by_id.clear()
 	_hash.clear(0)
 	_hash_stale = false
 
 
-## Move step: each enemy runs its behavior toward target, then overlapping enemies push apart.
-func step(delta: float, target: Vector2) -> void:
+## Move step: each enemy runs its behavior toward target (the player) or toward the nearest of
+## decoys (the player's allies) if one is nearer, then overlapping enemies push apart.
+func step(delta: float, target: Vector2, decoys: PackedVector2Array = []) -> void:
 	for i: int in count():
-		positions[i] = EnemyBehaviors.move(data_at(i), positions[i], target, delta)
+		var goal: Vector2 = target
+		var best_sq: float = positions[i].distance_squared_to(target)
+		for decoy: Vector2 in decoys:
+			var dist_sq: float = positions[i].distance_squared_to(decoy)
+			if dist_sq < best_sq:
+				goal = decoy
+				best_sq = dist_sq
+		positions[i] = EnemyBehaviors.move(data_at(i), positions[i], goal, delta)
 	_rebuild_hash()
 	_separate(delta)
 	_rebuild_hash()
@@ -109,17 +119,19 @@ func damage(index: int, amount: float) -> void:
 
 
 ## Resolve step: removes every enemy at 0 HP and records where each died in death_positions,
-## death_xp and death_uids. Returns how many died.
+## death_xp, death_uids and death_types. Returns how many died.
 func remove_dead() -> int:
 	death_positions.clear()
 	death_xp.clear()
 	death_uids.clear()
+	death_types.clear()
 	# Highest index first: the row moved into each gap is then always a living one.
 	for i: int in range(count() - 1, -1, -1):
 		if not is_alive(i):
 			death_positions.append(positions[i])
 			death_xp.append(data_at(i).xp_value)
 			death_uids.append(uids[i])
+			death_types.append(data_at(i))
 			remove(i)
 	return death_positions.size()
 

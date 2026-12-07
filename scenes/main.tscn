@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://scripts/ui/message_panel.gd" id="10_msgpn"]
 [ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="11_psmnu"]
 [ext_resource type="Script" path="res://scripts/systems/weapon_fx.gd" id="12_wpnfx"]
+[ext_resource type="Script" path="res://scripts/systems/ally_manager.gd" id="13_alymg"]
 
 [node name="Main" type="Node2D" unique_id=714588574]
 script = ExtResource("1_sugp2")
@@ -21,6 +22,9 @@ script = ExtResource("2_jyhfs")
 
 [node name="XpManager" type="Node2D" parent="." unique_id=1648823091]
 script = ExtResource("8_xpmgr")
+
+[node name="AllyManager" type="Node2D" parent="." unique_id=1739204856]
+script = ExtResource("13_alymg")
 
 [node name="EnemyManager" type="Node2D" parent="." unique_id=1203948571]
 script = ExtResource("4_enmgr")

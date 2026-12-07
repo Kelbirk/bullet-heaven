@@ -8,13 +8,16 @@ extends RefCounted
 ##   ORBIT: count bodies circle the player at area px, turning speed degrees/s. A body hits an
 ##     enemy it overlaps; the same weapon hits that enemy again only after cooldown.
 ##   PULSE: every cooldown, hits every enemy within area px; the blast shows for lifetime.
+##   RAISE: every cooldown, raises the newest corpse within area px as an ally, while fewer than
+##     count are alive (ally_manager.gd). With nothing to raise it waits, ready, without banking
+##     extra casts.
 
 ## Angle in radians between neighbouring shots when a weapon fires several at once.
 const SPREAD_ANGLE: float = 0.2
 
 
 func fire(delta: float, state: RunState, origin: Vector2, facing: Vector2,
-		enemies: EnemyManager, projectiles: ProjectileManager) -> void:
+		enemies: EnemyManager, projectiles: ProjectileManager, allies: AllyManager = null) -> void:
 	state.pulses_due.clear()
 	for w: int in state.weapons.size():
 		var data: WeaponData = state.weapon_stats.get(state.weapons[w], null)
@@ -30,6 +33,10 @@ func fire(delta: float, state: RunState, origin: Vector2, facing: Vector2,
 				state.pulse_show_left[w] = maxf(0.0, state.pulse_show_left[w] - delta)
 		state.weapon_cooldowns[w] -= delta
 		if state.weapon_cooldowns[w] > 0.0:
+			continue
+		if data.kind == WeaponData.Kind.RAISE:
+			var raised: bool = allies != null and allies.raise(data, origin)
+			state.weapon_cooldowns[w] = data.cooldown if raised else 0.0
 			continue
 		state.weapon_cooldowns[w] += data.cooldown
 		if data.kind == WeaponData.Kind.PULSE:

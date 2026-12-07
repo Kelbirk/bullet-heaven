@@ -3,7 +3,7 @@ extends Resource
 ## One weapon, a "skill" in the story (docs/design.md, "Data format"). One .tres per weapon
 ## in data/weapons/. weapon_system.gd says how each Kind uses the fields.
 
-enum Kind { PROJECTILE, ORBIT, PULSE }
+enum Kind { PROJECTILE, ORBIT, PULSE, RAISE }
 
 @export var id: StringName
 ## The skill's name before the reveal.
@@ -14,18 +14,21 @@ enum Kind { PROJECTILE, ORBIT, PULSE }
 @export var skill_rank: StringName = &"E"
 @export var kind: Kind = Kind.PROJECTILE
 @export var damage: float = 5.0
-## Seconds between shots or pulses. ORBIT: seconds before a body hits the same enemy again.
+## Seconds between shots, pulses or raises. ORBIT: seconds before a body hits the same enemy again.
 @export var cooldown: float = 1.0
-## Projectiles per shot, or orbiting bodies.
+## Projectiles per shot, orbiting bodies, or RAISE: most allies alive at once.
 @export var count: int = 1
 ## PROJECTILE: px/s. ORBIT: degrees/s.
 @export var speed: float = 300.0
-## PROJECTILE: seconds alive. PULSE: seconds the effect shows.
+## PROJECTILE: seconds alive. PULSE: seconds the effect shows. RAISE: seconds an ally lasts.
 @export var lifetime: float = 1.5
 ## Size of one projectile or orbiting body.
 @export var radius: float = 6.0
-## ORBIT: orbit distance. PULSE: blast radius. Scaled by Intellect.
+## ORBIT: orbit distance. PULSE: blast radius. RAISE: how far from the player a corpse can
+## rise. Scaled by Intellect.
 @export var area: float = 0.0
 ## Extra enemies a shot passes through.
 @export var pierce: int = 0
 @export var color: Color = Color.WHITE
+## Unlocked in every save, old and new, without clearing a gate (MetaState applies it on load).
+@export var starts_unlocked: bool = false

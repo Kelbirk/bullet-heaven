@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UpgradeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_data.gd" id="1_upg01"]
+
+[resource]
+script = ExtResource("1_upg01")
+id = &"raise_lifetime"
+display_name = "[Placeholder] Raise Dead: Endurance"
+description = "Allies last 4 s longer"
+target = &"raise_dead"
+stat = &"lifetime"
+op = 0
+amount = 4.0
+max_stacks = 4
+weight = 0.8

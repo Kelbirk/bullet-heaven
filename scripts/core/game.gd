@@ -34,6 +34,7 @@ var paused_by_menu: bool = false
 @onready var enemies: EnemyManager = $EnemyManager
 @onready var projectiles: ProjectileManager = $ProjectileManager
 @onready var weapon_fx: WeaponFx = $WeaponFx
+@onready var allies: AllyManager = $AllyManager
 @onready var player: Player = $Player
 @onready var camera: Camera2D = $Camera2D
 @onready var hud: Hud = $HUD
@@ -79,6 +80,7 @@ func start_run() -> void:
 	run_state = RunState.new(Meta.state.stats_snapshot(), Meta.state.unlocked_skills())
 	spawner = Spawner.new(schedule, run_state.spawn_seed)
 	enemies.clear()
+	allies.clear()
 	projectiles.clear()
 	gems.clear()
 	player.reset()
@@ -108,17 +110,21 @@ func step(delta: float) -> void:
 	spawner.update(delta, run_state.run_time, player.position, get_viewport_rect().size, enemies)
 	# 3. Move
 	player.move(delta)
-	enemies.step(delta, player.position)
+	enemies.step(delta, player.position, allies.positions)
+	allies.step(delta, player.position, enemies)
 	projectiles.step(delta)
 	camera.position = player.position
 	# 4. Fire
-	weapons.fire(delta, run_state, player.position, player.facing, enemies, projectiles)
+	weapons.fire(delta, run_state, player.position, player.facing, enemies, projectiles, allies)
 	# 5. Collide (weapon damage lands here; dead enemies stay until Resolve)
 	weapons.strike(run_state, player.position, enemies)
 	projectiles.collide(enemies)
+	allies.fight(enemies)
 	var contact: float = enemies.touching_damage(player.position, Player.RADIUS)
 	# 6. Resolve (kills first, so a run that ends this step reports them)
 	run_state.kills += enemies.remove_dead()
+	allies.add_corpses(enemies, run_state.boss_uid)
+	allies.remove_dead()
 	_drop_gems()
 	if run_state.boss_uid != RunState.NO_BOSS and enemies.death_uids.has(run_state.boss_uid):
 		_end_run(GateRewards.RESULT_CLEAR)
@@ -264,6 +270,7 @@ func _render() -> void:
 	grid.queue_redraw()
 	gems.queue_redraw()
 	enemies.queue_redraw()
+	allies.queue_redraw()
 	projectiles.queue_redraw()
 	weapon_fx.state = run_state
 	weapon_fx.origin = player.position
