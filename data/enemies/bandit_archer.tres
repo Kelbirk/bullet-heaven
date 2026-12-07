@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/enemy_data.gd" id="1_archer"]
+
+[resource]
+script = ExtResource("1_archer")
+id = &"bandit_archer"
+behavior = 2
+attack_range = 260.0
+attack_cooldown = 2.5
+telegraph_time = 0.6
+attack_speed = 220.0
+attack_damage = 6.0
+fantasy_name = "[Placeholder] Bandit Archer"
+real_name = "[Placeholder] Thief with a Slingshot"
+max_hp = 8.0
+speed = 55.0
+contact_damage = 4.0
+radius = 9.0
+xp_value = 3
+color = Color(0.85, 0.75, 0.3, 1)
+real_color = Color(0.5, 0.5, 0.45, 1)

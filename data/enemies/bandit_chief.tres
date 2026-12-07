@@ -5,12 +5,17 @@
 [resource]
 script = ExtResource("1_chief")
 id = &"bandit_chief"
+behavior = 1
+attack_range = 260.0
+attack_cooldown = 4.0
+telegraph_time = 1.0
+attack_speed = 480.0
 fantasy_name = "[Placeholder] Bandit Chief"
 real_name = "[Placeholder] Thief Gang Leader"
-max_hp = 300.0
+max_hp = 800.0
 speed = 50.0
-contact_damage = 10.0
+contact_damage = 12.0
 radius = 24.0
-xp_value = 20
+xp_value = 50
 color = Color(0.6, 0.12, 0.1, 1)
 real_color = Color(0.4, 0.4, 0.38, 1)

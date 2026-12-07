@@ -5,9 +5,6 @@ extends PanelContainer
 ## redraws on its changed signal, and spends through Meta.state.spend_point(). Builds its own
 ## controls.
 
-## Emitted after a + button spends a point, with the stat and its new value.
-signal stat_spent(stat: StringName, value: int)
-
 const RANK_FORMAT: String = "Rank: %s"
 const POINTS_FORMAT: String = "Unspent stat points: %d"
 const VALUE_FORMAT: String = "%d / %d"
@@ -61,12 +58,10 @@ func refresh() -> void:
 			_add_label(skills_list, SKILL_FORMAT % [Meta.state.display_name(weapon), weapon.skill_rank])
 
 
-## Spends a point on a stat through MetaState (a + button). Emits stat_spent if it was spent.
+## Spends a point on a stat through MetaState (a + button). Posts no System message: the player
+## made the change and sees it here. Returns whether a point was spent.
 func spend(stat: StringName) -> bool:
-	if not Meta.state.spend_point(stat):
-		return false
-	stat_spent.emit(stat, Meta.state.stat(stat))
-	return true
+	return Meta.state.spend_point(stat)
 
 
 ## The first + button that can spend a point, or null if none can.

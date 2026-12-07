@@ -37,9 +37,10 @@ func update(delta: float, run_time: float, center: Vector2, view_size: Vector2,
 		var data: EnemyData = ContentDB.enemy(wave.enemy_id)
 		if data == null:
 			continue  # validate_data.gd reports unknown ids
-		_owed[w] += wave.spawns_per_second * delta
+		_owed[w] += wave.rate_at(run_time) * delta
+		var cap: int = wave.cap_at(run_time)
 		while _owed[w] >= 1.0:
-			if enemies.count_of(data.id) >= wave.max_alive:
+			if enemies.count_of(data.id) >= cap:
 				_owed[w] = 0.0  # no burst of owed spawns when a slot frees up
 				break
 			_owed[w] -= 1.0

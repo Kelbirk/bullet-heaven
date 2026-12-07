@@ -143,10 +143,24 @@ func fight(enemies: EnemyManager) -> void:
 			if target >= 0:
 				enemies.damage(target, damage[i])
 				attack_wait[i] = ATTACK_INTERVAL
-		var incoming: float = enemies.touching_damage(positions[i], radius)
-		if incoming > 0.0 and invuln_left[i] <= 0.0:
-			hp[i] -= incoming
-			invuln_left[i] = INVULN_TIME
+		hurt(i, enemies.touching_damage(positions[i], radius))
+
+
+## Hurts ally i unless the amount is 0 or it was hurt too recently (contact or a hostile shot).
+## It stays in the arrays until remove_dead().
+func hurt(i: int, amount: float) -> void:
+	if amount > 0.0 and invuln_left[i] <= 0.0:
+		hp[i] -= amount
+		invuln_left[i] = INVULN_TIME
+
+
+## Row of the first living ally overlapping the circle at pos, or -1.
+func touching(pos: Vector2, radius: float) -> int:
+	for i: int in count():
+		var reach: float = radius + types[i].radius
+		if hp[i] > 0.0 and positions[i].distance_squared_to(pos) < reach * reach:
+			return i
+	return -1
 
 
 ## Resolve step: removes allies at 0 HP and allies whose lifetime ran out. Returns how many.

@@ -4,7 +4,8 @@ extends Node2D
 ## HubLayout, with gates to walk up to and characters to talk to. The player moves as in a run
 ## (same player scene, camera follow and grid) but stays inside the layout's bounds and cannot
 ## walk through gates or characters. Interact (E, gamepad A) on a gate opens the gate panel (a
-## locked gate posts gate_locked instead); on a character it plays their scene. The status
+## locked gate posts gate_locked instead); on a character it plays their scene, and one that
+## offers_status (the instructor) offers the status window at the scene's end. The status
 ## action (Tab, gamepad Back) opens the status window as a centered pop-up. The pause action
 ## (Esc, gamepad Start) closes an open panel, or while walking opens the hub menu (Resume,
 ## Return to Title, Quit Game). The title panel shows on the first visit of a session, and the
@@ -27,8 +28,9 @@ var dialogue: DialogueBox
 var status_panel: StatusPanel
 var gate_panel: GatePanel
 var hub_menu: HubMenu
-## What to do when the scene playing finishes.
+## What to do when the scene playing finishes, and instead when it ends on its choice button.
 var _after_scene: Callable = Callable()
+var _after_choice: Callable = Callable()
 
 @onready var grid: ArenaGrid = $ArenaGrid
 @onready var world: HubWorld = $HubWorld
@@ -101,10 +103,14 @@ func interact() -> bool:
 	if world.kinds[i] == HubWorld.Kind.GATE:
 		open_gate(world.ids[i])
 		return true
-	var scene_id: StringName = Meta.state.talk_scene(world.npcs[i])
+	var npc: HubNpc = world.npcs[i]
+	var scene_id: StringName = Meta.state.talk_scene(npc)
+	var on_choice: Callable = status_panel.open if npc.offers_status else Callable()
 	if scene_id == &"":
-		return false
-	play_scene(scene_id)
+		if npc.offers_status:
+			status_panel.open()
+		return npc.offers_status
+	play_scene(scene_id, Callable(), on_choice)
 	return true
 
 
@@ -139,10 +145,14 @@ func play_pending_scenes() -> void:
 
 
 ## Plays a story scene over the hub; when it finishes (or is skipped) it is recorded as seen,
-## its flags are set, and then is called.
-func play_scene(scene_id: StringName, then: Callable = Callable()) -> void:
+## its flags are set, and then is called. With on_choice, the last line offers the status window
+## button, and on_choice is called instead of then when the scene ends on it.
+func play_scene(scene_id: StringName, then: Callable = Callable(),
+		on_choice: Callable = Callable()) -> void:
 	_after_scene = then
-	if not dialogue.play(scene_id):
+	_after_choice = on_choice
+	var choice_text: String = SystemMessages.text(&"talk_status") if on_choice.is_valid() else ""
+	if not dialogue.play(scene_id, choice_text):
 		_on_scene_finished(scene_id)
 
 
@@ -217,7 +227,6 @@ func _build() -> void:
 	status_panel = StatusPanel.new()
 	add_child(status_panel)
 	status_window = status_panel.window
-	status_window.stat_spent.connect(_post_stat_up)
 	gate_panel = GatePanel.new()
 	gate_panel.enter_requested.connect(enter_gate)
 	add_child(gate_panel)
@@ -248,12 +257,10 @@ func _on_continue() -> void:
 
 
 func _on_scene_finished(scene_id: StringName) -> void:
-	var then: Callable = _after_scene
+	var then: Callable = _after_choice if dialogue.chose else _after_scene
 	_after_scene = Callable()
+	_after_choice = Callable()
 	Meta.state.finish_scene(scene_id)
 	if then.is_valid():
 		then.call()
 
-
-func _post_stat_up(stat: StringName, value: int) -> void:
-	messages.post(&"stat_up", { "stat": StatusWindow.STAT_LABELS[stat], "value": value })

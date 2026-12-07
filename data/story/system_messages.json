@@ -28,6 +28,7 @@
 	"confirm_no": "Cancel",
 	"dialogue_next": "Next",
 	"dialogue_skip": "Skip",
+	"talk_status": "Status Window",
 	"gate_locked": "[Locked] Clear {gate} first",
 	"prompt_talk": "[{key}] Talk",
 	"prompt_gate": "[{key}] Gate",

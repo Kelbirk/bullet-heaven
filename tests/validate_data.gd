@@ -94,6 +94,12 @@ func _check_enemy(t: TestUtils, e: EnemyData, path: String,
 	t.check(e.speed > 0.0, "%s: speed > 0" % path)
 	t.check(e.radius > 0.0, "%s: radius > 0" % path)
 	t.check(e.attack_cooldown > 0.0, "%s: attack_cooldown > 0" % path)
+	if e.behavior in [EnemyData.Behavior.CHARGER, EnemyData.Behavior.RANGED]:
+		t.check(e.attack_range > 0.0, "%s: an attacking behavior has attack_range > 0" % path)
+		t.check(e.attack_speed > 0.0, "%s: an attacking behavior has attack_speed > 0" % path)
+		t.check(e.telegraph_time >= 0.0, "%s: telegraph_time >= 0" % path)
+	if e.behavior == EnemyData.Behavior.RANGED:
+		t.check(e.attack_damage > 0.0, "%s: a RANGED enemy has attack_damage > 0" % path)
 
 
 func _check_weapon(t: TestUtils, w: WeaponData, path: String,
@@ -152,6 +158,8 @@ func _check_gate(t: TestUtils, g: GateData, path: String, gates: Dictionary[Stri
 		t.check(w.spawns_per_second > 0.0, "%s: spawns_per_second > 0" % path)
 		t.check(w.end_time > w.start_time, "%s: a wave ends after it starts" % path)
 		t.check(w.max_alive >= 1, "%s: max_alive >= 1" % path)
+		t.check(w.end_spawns_per_second >= 0.0 and w.end_max_alive >= 0,
+			"%s: a wave's end values are 0 (no ramp) or more" % path)
 
 
 ## Story files parse cleanly, scene ids are unique (StoryManager reports repeats as problems),

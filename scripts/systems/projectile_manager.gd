@@ -1,11 +1,16 @@
 class_name ProjectileManager
 extends Node2D
-## Every player projectile as a row in parallel arrays, drawn in one _draw() (docs/design.md,
-## "Core architecture"). Rows are removed by moving the last row into the gap.
-## Hostile shots (M13) will go through here too, with a flag.
+## Every projectile as a row in parallel arrays, drawn in one _draw() (docs/design.md, "Core
+## architecture"). Rows are removed by moving the last row into the gap.
+## Player shots hit enemies (collide()); hostile shots, fired by RANGED enemies, hit the player
+## and the player's allies (collide_hostile()) and are drawn with a ring so they read as danger.
 
 ## Hard cap on live projectiles; shots past it are dropped.
 const MAX_PROJECTILES: int = 512
+## The ring around a hostile shot.
+const HOSTILE_RING_COLOR: Color = Color(1.0, 1.0, 1.0, 0.9)
+const HOSTILE_RING_WIDTH: float = 1.5
+const RING_SEGMENTS: int = 12
 
 var positions: PackedVector2Array = []
 var velocities: PackedVector2Array = []
@@ -18,15 +23,17 @@ var pierce_left: PackedInt32Array = []
 var colors: PackedColorArray = []
 ## Enemy uids each projectile has hit, so a piercing shot hits each enemy once.
 var hit_uids: Array[PackedInt32Array] = []
+## 1 for an enemy's shot, 0 for the player's.
+var hostile: PackedByteArray = []
 
 
 func count() -> int:
 	return positions.size()
 
 
-## Adds one projectile. Returns false if the cap is reached.
+## Adds one projectile, an enemy's if is_hostile. Returns false if the cap is reached.
 func spawn(pos: Vector2, velocity: Vector2, amount: float, size: float, lifetime: float,
-		pierce: int, color: Color) -> bool:
+		pierce: int, color: Color, is_hostile: bool = false) -> bool:
 	if count() >= MAX_PROJECTILES:
 		return false
 	positions.append(pos)
@@ -37,6 +44,7 @@ func spawn(pos: Vector2, velocity: Vector2, amount: float, size: float, lifetime
 	pierce_left.append(pierce)
 	colors.append(color)
 	hit_uids.append(PackedInt32Array())
+	hostile.append(1 if is_hostile else 0)
 	return true
 
 
@@ -51,6 +59,7 @@ func remove(index: int) -> void:
 	pierce_left[index] = pierce_left[last]
 	colors[index] = colors[last]
 	hit_uids[index] = hit_uids[last]
+	hostile[index] = hostile[last]
 	positions.resize(last)
 	velocities.resize(last)
 	damage.resize(last)
@@ -59,6 +68,7 @@ func remove(index: int) -> void:
 	pierce_left.resize(last)
 	colors.resize(last)
 	hit_uids.resize(last)
+	hostile.resize(last)
 
 
 func clear() -> void:
@@ -70,6 +80,7 @@ func clear() -> void:
 	pierce_left.clear()
 	colors.clear()
 	hit_uids.clear()
+	hostile.clear()
 
 
 ## Move step: advances every projectile and drops the ones whose lifetime ran out.
@@ -81,12 +92,38 @@ func step(delta: float) -> void:
 			remove(i)
 
 
-## Collide step: each projectile damages the living enemies it overlaps, once per enemy,
-## until its pierce is used up. Enemies are not removed here (see EnemyManager.remove_dead()).
+## Collide step: each player projectile damages the living enemies it overlaps, once per
+## enemy, until its pierce is used up. Enemies are not removed here (see
+## EnemyManager.remove_dead()).
 func collide(enemies: EnemyManager) -> void:
 	for p: int in range(count() - 1, -1, -1):
-		if _hit_enemies(p, enemies):
+		if hostile[p] == 0 and _hit_enemies(p, enemies):
 			remove(p)
+
+
+## Collide step for hostile shots: each one that overlaps the player's circle is spent and its
+## damage counted; else one that overlaps a living ally hurts that ally and is spent. Returns
+## the damage that reached the player (RunState.take_damage() decides whether it lands).
+func collide_hostile(player_pos: Vector2, player_radius: float, allies: AllyManager) -> float:
+	var total: float = 0.0
+	for p: int in range(count() - 1, -1, -1):
+		if hostile[p] == 0:
+			continue
+		var reach: float = radius[p] + player_radius
+		if positions[p].distance_squared_to(player_pos) < reach * reach:
+			total += damage[p]
+			remove(p)
+			continue
+		var ally: int = allies.touching(positions[p], radius[p])
+		if ally >= 0:
+			allies.hurt(ally, damage[p])
+			remove(p)
+	return total
+
+
+## Hostile shots in flight.
+func hostile_count() -> int:
+	return hostile.count(1)
 
 
 ## Returns true when projectile p is spent.
@@ -108,3 +145,6 @@ func _hit_enemies(p: int, enemies: EnemyManager) -> bool:
 func _draw() -> void:
 	for i: int in count():
 		draw_circle(positions[i], radius[i], colors[i])
+		if hostile[i] == 1:
+			draw_arc(positions[i], radius[i], 0.0, TAU, RING_SEGMENTS, HOSTILE_RING_COLOR,
+				HOSTILE_RING_WIDTH)

@@ -113,11 +113,12 @@ func _check_hub(t: TestUtils) -> void:
 	var hub: Hub = (load(HUB_SCENE) as PackedScene).instantiate() as Hub
 	root.add_child(hub)
 	await process_frame
+	hub.messages.post(&"boss_spawn")
+	t.check(not paused, "a hub message does not pause")
+	hub.messages.clear()
 	hub.status_window.plus_buttons[&"might"].pressed.emit()
-	t.check(hub.messages.queue.shown()
-		== [SystemMessages.text(&"stat_up", { "stat": "Might", "value": StatCalc.STAT_START + 1 })],
-		"spending a point in the hub posts stat_up")
-	t.check(not paused, "the hub message does not pause")
+	t.check(Meta.state.stat(&"might") == StatCalc.STAT_START + 1, "the + button spends the point")
+	t.check(hub.messages.queue.shown().is_empty(), "spending a point by hand posts no message")
 	hub.queue_free()
 	await process_frame
 	Meta.state.use_save(TestUtils.TEST_SAVE_PATH)

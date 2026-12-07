@@ -4,7 +4,9 @@ extends CanvasLayer
 ## from StoryManager over the hub, a line at a time, with the speaker's portrait (a box in their
 ## color) and name. ui_accept or Next shows the next line; the pause action or Skip ends the
 ## scene. Emits finished when the last line is passed or the scene is skipped; the hub then
-## records it through MetaState. Builds its own controls; dialogue.tscn is just this node.
+## records it through MetaState. A scene played with a choice shows one more button on its last
+## line; pressing it ends the scene too, with chose set. Builds its own controls; dialogue.tscn
+## is just this node.
 
 signal finished(scene_id: StringName)
 
@@ -26,6 +28,10 @@ var speaker_label: Label
 var text_label: Label
 var next_button: Button
 var skip_button: Button
+## The optional last-line button (play()'s choice_text).
+var choice_button: Button
+## True when the scene that just ended was closed by the choice button.
+var chose: bool = false
 var _scene: StoryManager.Scene
 
 
@@ -36,9 +42,11 @@ func _ready() -> void:
 	hide()
 
 
-## Starts a scene at its first line and focuses Next. Returns false if there is no such scene
-## or it has no lines.
-func play(id: StringName) -> bool:
+## Starts a scene at its first line and focuses Next. With choice_text, the last line also shows
+## a button with that text (see choose()). Returns false if there is no such scene or it has no
+## lines.
+func play(id: StringName, choice_text: String = "") -> bool:
+	chose = false
 	var story_scene: StoryManager.Scene = StoryManager.scene(id)
 	if story_scene == null or story_scene.lines.is_empty():
 		push_error("DialogueBox: no scene %s to play" % id)
@@ -46,6 +54,7 @@ func play(id: StringName) -> bool:
 	_scene = story_scene
 	scene_id = id
 	line_index = 0
+	choice_button.text = choice_text
 	_show_line()
 	show()
 	next_button.grab_focus()
@@ -65,6 +74,19 @@ func advance() -> void:
 		_finish()
 	else:
 		_show_line()
+
+
+## The choice button: ends the scene, which counts as seen, with chose set.
+func choose() -> void:
+	if is_playing() and has_choice():
+		chose = true
+		_finish()
+
+
+## Whether the line on screen offers the choice button.
+func has_choice() -> bool:
+	return is_playing() and not choice_button.text.is_empty() \
+		and line_index == _scene.lines.size() - 1
 
 
 ## Ends the scene now; it still counts as seen.
@@ -98,6 +120,7 @@ func _show_line() -> void:
 	portrait.color = speaker.color if speaker != null else StoryManager.FALLBACK_COLOR
 	speaker_label.text = speaker.display_name if speaker != null else String(line.speaker)
 	text_label.text = line.text
+	choice_button.visible = has_choice()
 
 
 func _build() -> void:
@@ -132,6 +155,7 @@ func _build() -> void:
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	rows.add_child(buttons)
+	choice_button = _button(buttons, "", choose)
 	next_button = _button(buttons, SystemMessages.text(&"dialogue_next"), advance)
 	skip_button = _button(buttons, SystemMessages.text(&"dialogue_skip"), skip)
 

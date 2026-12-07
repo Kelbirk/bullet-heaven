@@ -1,6 +1,7 @@
 extends SceneTree
 ## M11 checks for the walkable hub (docs/design.md, "The hub"): movement within the bounds,
-## solid gates and characters, talking (and what a character says as flags change), locked
+## solid gates and characters, talking (and what a character says as flags change), the
+## instructor's Status Window choice at the end of a scene, locked
 ## gates, the gate panel, the status pop-up, movement stopping under panels and scenes, where the
 ## player stands on return from a gate, the hub menu (Esc), and entering a gate from its panel.
 ## Run: godot --headless --path . --script tests/hub_test.gd
@@ -12,6 +13,8 @@ const TEST_LAYOUT_PATH: String = "res://tests/data/test_hub_layout.tres"
 const TEST_GATE_ID: StringName = &"test_gate"
 const LOCKED_GATE_ID: StringName = &"test_gate_locked"
 const NPC_ID: StringName = &"instructor"
+## A test scene with several lines.
+const LONG_SCENE_ID: StringName = &"test_outro"
 ## One second of simulation at the fixed step.
 const MOVE_FRAMES: int = 60
 ## Long enough to cross the test hub from side to side.
@@ -33,6 +36,7 @@ func _initialize() -> void:
 	var hub: Hub = await _load_hub()
 	_check_movement(t, hub)
 	await _check_talk(t, hub)
+	_check_talk_status(t, hub)
 	_check_locked_gate(t, hub)
 	await _check_gate_panel(t, hub)
 	await _check_status(t, hub)
@@ -95,6 +99,7 @@ func _check_talk(t: TestUtils, hub: Hub) -> void:
 	while hub.dialogue.is_playing():
 		hub.dialogue.advance()
 	t.check(Meta.state.has_seen(npc.scenes[0]) and not HubWorld.has_unseen(npc), "the scene is seen, the mark goes")
+	t.check(not hub.status_panel.visible, "ending the scene with Next does not open the status window")
 	for key: String in StoryManager.scene(npc.scenes[0]).sets_flags:
 		t.check(Meta.state.flag(key), "talking sets the scene's flag %s" % key)
 	hub.step(TestUtils.STEP)
@@ -104,6 +109,40 @@ func _check_talk(t: TestUtils, hub: Hub) -> void:
 	Meta.state.set_flag(String(npc.scene_flags[1]), true)
 	t.check(Meta.state.talk_scene(npc) == npc.scenes[1] and HubWorld.has_unseen(npc),
 		"once its flag is set, the character's newer scene is the one said")
+
+
+## A character that offers_status shows a Status Window button on the last line of its scene
+## only; pressing it ends the scene (seen) and opens the status pop-up. Characters without it
+## show no such button.
+func _check_talk_status(t: TestUtils, hub: Hub) -> void:
+	hub.step(TestUtils.STEP)
+	var npc: HubNpc = hub.world.npcs[hub.world.focus]
+	t.check(npc.offers_status, "the test instructor offers the status window")
+	var scene_id: StringName = Meta.state.talk_scene(npc)
+	t.check(hub.interact() and hub.dialogue.has_choice() and hub.dialogue.choice_button.visible,
+		"the instructor's one-line scene shows the Status Window button")
+	t.check(hub.dialogue.choice_button.text == SystemMessages.text(&"talk_status"),
+		"the button reads talk_status")
+	hub.dialogue.choice_button.pressed.emit()
+	t.check(not hub.dialogue.is_playing() and Meta.state.has_seen(scene_id),
+		"pressing it ends the scene, which counts as seen")
+	t.check(hub.status_panel.visible, "and opens the status pop-up")
+	hub.status_panel.close()
+	hub.play_scene(LONG_SCENE_ID, Callable(), hub.status_panel.open)
+	t.check(not hub.dialogue.choice_button.visible and not hub.dialogue.has_choice(),
+		"earlier lines show no Status Window button")
+	hub.dialogue.choose()
+	t.check(hub.dialogue.is_playing(), "and the choice cannot end the scene early")
+	while hub.dialogue.line_index < StoryManager.scene(LONG_SCENE_ID).lines.size() - 1:
+		hub.dialogue.advance()
+	t.check(hub.dialogue.choice_button.visible, "the last line shows it")
+	hub.dialogue.skip()
+	t.check(not hub.status_panel.visible, "skipping the scene does not open the status window")
+	hub.play_scene(LONG_SCENE_ID)
+	while hub.dialogue.line_index < StoryManager.scene(LONG_SCENE_ID).lines.size() - 1:
+		hub.dialogue.advance()
+	t.check(not hub.dialogue.choice_button.visible, "a scene played without a choice never shows it")
+	hub.dialogue.skip()
 
 
 func _check_locked_gate(t: TestUtils, hub: Hub) -> void:

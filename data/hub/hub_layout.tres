@@ -16,6 +16,7 @@ character_id = &"instructor"
 position = Vector2(420, -200)
 scenes = Array[StringName]([&"hub_instructor_01", &"hub_instructor_02"])
 scene_flags = Array[StringName]([&"", &"ch01_complete"])
+offers_status = true
 
 [resource]
 script = ExtResource("1_layout")

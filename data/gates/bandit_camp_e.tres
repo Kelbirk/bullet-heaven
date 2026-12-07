@@ -8,8 +8,48 @@ script = ExtResource("2_wave")
 start_time = 0.0
 end_time = 600.0
 enemy_id = &"bandit_thug"
-spawns_per_second = 1.0
-max_alive = 40
+spawns_per_second = 0.6
+max_alive = 8
+end_spawns_per_second = 2.0
+end_max_alive = 25
+
+[sub_resource type="Resource" id="Resource_escort"]
+script = ExtResource("2_wave")
+start_time = 600.0
+end_time = 660.0
+enemy_id = &"bandit_thug"
+spawns_per_second = 1.5
+max_alive = 15
+
+[sub_resource type="Resource" id="Resource_cutthroats"]
+script = ExtResource("2_wave")
+start_time = 60.0
+end_time = 600.0
+enemy_id = &"bandit_cutthroat"
+spawns_per_second = 0.1
+max_alive = 2
+end_spawns_per_second = 0.4
+end_max_alive = 8
+
+[sub_resource type="Resource" id="Resource_archers"]
+script = ExtResource("2_wave")
+start_time = 150.0
+end_time = 600.0
+enemy_id = &"bandit_archer"
+spawns_per_second = 0.1
+max_alive = 2
+end_spawns_per_second = 0.35
+end_max_alive = 7
+
+[sub_resource type="Resource" id="Resource_brutes"]
+script = ExtResource("2_wave")
+start_time = 240.0
+end_time = 600.0
+enemy_id = &"bandit_brute"
+spawns_per_second = 0.04
+max_alive = 1
+end_spawns_per_second = 0.15
+end_max_alive = 4
 
 [resource]
 script = ExtResource("1_gate")
@@ -17,8 +57,8 @@ id = &"bandit_camp_e"
 fantasy_name = "[Placeholder] E-Rank Gate: Bandit Camp"
 real_name = "[Placeholder] Thieves' Hideout"
 rank = &"E"
-duration = 120.0
-waves = Array[ExtResource("2_wave")]([SubResource("Resource_thugs")])
+duration = 600.0
+waves = Array[ExtResource("2_wave")]([SubResource("Resource_thugs"), SubResource("Resource_escort"), SubResource("Resource_cutthroats"), SubResource("Resource_archers"), SubResource("Resource_brutes")])
 boss_id = &"bandit_chief"
 reward_stat_points = 3
 reward_skill_id = &"orbit_blades"

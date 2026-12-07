@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/enemy_data.gd" id="1_cutthroat"]
+
+[resource]
+script = ExtResource("1_cutthroat")
+id = &"bandit_cutthroat"
+behavior = 1
+attack_range = 180.0
+attack_cooldown = 3.0
+telegraph_time = 0.7
+attack_speed = 420.0
+fantasy_name = "[Placeholder] Bandit Cutthroat"
+real_name = "[Placeholder] Knife-Wielding Thief"
+max_hp = 14.0
+speed = 55.0
+contact_damage = 8.0
+radius = 9.0
+xp_value = 3
+color = Color(0.95, 0.55, 0.2, 1)
+real_color = Color(0.6, 0.58, 0.52, 1)

@@ -109,7 +109,7 @@ func step(delta: float) -> void:
 	spawner.update(delta, run_state.run_time, player.position, get_viewport_rect().size, enemies)
 	# 3. Move
 	player.move(delta)
-	enemies.step(delta, player.position, allies.positions)
+	enemies.step(delta, player.position, allies.positions, projectiles)
 	allies.step(delta, player.position, enemies)
 	projectiles.step(delta)
 	camera.position = player.position
@@ -120,6 +120,7 @@ func step(delta: float) -> void:
 	projectiles.collide(enemies)
 	allies.fight(enemies)
 	var contact: float = enemies.touching_damage(player.position, Player.RADIUS)
+	contact += projectiles.collide_hostile(player.position, Player.RADIUS, allies)
 	# 6. Resolve (kills first, so a run that ends this step reports them)
 	run_state.kills += enemies.remove_dead()
 	allies.add_corpses(enemies, run_state.boss_uid)

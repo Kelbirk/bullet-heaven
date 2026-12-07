@@ -1,7 +1,7 @@
 extends SceneTree
 ## M5 checks: the XP threshold 5 + 4 × level from Lv.1, overflow and multi-level gains, kill →
 ## gem → XP, the magnet (radius, follow, collect), the 400-gem cap, the HUD's XP bar, level
-## label and timer, and a restart that resets it all.
+## label and timer, and a restart that resets it all. Gems worth more show a higher tier.
 ## Run: godot --headless --path . --script tests/xp_test.gd
 
 const TEST_DATA_DIR: String = "res://tests/data/"
@@ -21,6 +21,19 @@ const TIMER_FRAMES: int = 65 * 60
 const TIMER_TEXT: String = "01:05"
 
 
+## Gems worth more are drawn bigger, one tier per threshold.
+func _check_tiers(t: TestUtils) -> void:
+	var mins: PackedInt32Array = XpManager.TIER_MIN_VALUES
+	t.check(mins.size() == XpManager.TIER_SIZES.size() and mins.size() == XpManager.TIER_COLORS.size(),
+		"every gem tier has a size and a color")
+	t.check(XpManager.tier(1) == 0, "a 1 XP gem is the lowest tier")
+	for k: int in range(1, mins.size()):
+		t.check(mins[k] > mins[k - 1] and XpManager.TIER_SIZES[k] > XpManager.TIER_SIZES[k - 1],
+			"tier %d needs more XP and draws bigger than tier %d" % [k, k - 1])
+		t.check(XpManager.tier(mins[k]) == k and XpManager.tier(mins[k] - 1) == k - 1,
+			"a gem worth %d is tier %d" % [mins[k], k])
+
+
 func _initialize() -> void:
 	var t := TestUtils.new("xp")
 	ContentDB.ensure_loaded()
@@ -28,6 +41,7 @@ func _initialize() -> void:
 	_check_threshold(t)
 	_check_multi_level(t)
 	_check_gem_cap(t)
+	_check_tiers(t)
 	var game: Game = t.load_game(self)
 	if game != null:
 		await process_frame  # let _ready run before stepping

@@ -1,7 +1,7 @@
 class_name EnemyData
 extends Resource
 ## One enemy type (docs/design.md, "Data format"). One .tres per type in data/enemies/.
-## Behaviors live in enemy_behaviors.gd; until M13 every behavior chases.
+## Behaviors live in enemy_behaviors.gd.
 
 enum Behavior { CHASE, CHARGER, RANGED, TANK }
 

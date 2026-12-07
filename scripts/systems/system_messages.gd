@@ -16,7 +16,8 @@ const POPUP_IDS: Array[StringName] = [
 	&"boss_spawn", &"gate_cleared", &"defeat", &"stat_up", &"skill_unlocked",
 	&"rank_up", &"gate_left", &"gate_locked",
 ]
-## Every id the code asks for; validate_data.gd checks each exists in the JSON.
+## Every id the code asks for; validate_data.gd checks each exists in the JSON. stat_up is for
+## stat changes the player did not make (spending a point posts nothing); none exist yet.
 const REQUIRED_IDS: Array[StringName] = [
 	&"boss_spawn", &"gate_cleared", &"defeat", &"stat_up", &"skill_unlocked",
 	&"rank_up", &"gate_left", &"gate_locked",
@@ -25,7 +26,7 @@ const REQUIRED_IDS: Array[StringName] = [
 	&"gate_entry", &"gate_status_cleared", &"gate_status_locked",
 	&"dismiss_hint", &"more_waiting",
 	&"game_title", &"new_game", &"continue", &"confirm_overwrite", &"confirm_yes", &"confirm_no",
-	&"dialogue_next", &"dialogue_skip",
+	&"dialogue_next", &"dialogue_skip", &"talk_status",
 	&"prompt_talk", &"prompt_gate", &"gate_reward_first", &"gate_reward_skill", &"gate_reward_repeat",
 	&"gate_enter", &"gate_cancel", &"status_close", &"hub_menu_title", &"return_to_title", &"quit_game",
 ]

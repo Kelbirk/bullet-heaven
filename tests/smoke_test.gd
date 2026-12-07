@@ -89,14 +89,19 @@ func _check_enemies(t: TestUtils, game: Game) -> void:
 	# and unarmed so kills do not hold the count under the cap (weapon_test.gd tests weapons).
 	game.run_state.invuln_left = WAVE_INVULN_SECONDS
 	TestUtils.disarm(game)
-	var peak: int = 0
+	# The first wave may ramp, so its cap is checked at each moment.
+	var wave: WaveData = game.gate.waves[0]
+	var over_cap: int = 0
 	TestUtils.hold([&"move_left"])
 	for i: int in WAVE_FRAMES:
 		game.step(TestUtils.STEP)
-		peak = maxi(peak, game.enemies.count())
+		if game.enemies.count() > wave.cap_at(game.run_state.run_time):
+			over_cap += 1
 	TestUtils.release_all()
-	t.check(peak == game.gate.waves[0].max_alive,
-		"enemy count reaches the wave cap and never exceeds it (peak %d)" % peak)
+	t.check(over_cap == 0, "the enemy count never exceeds the wave's cap (%d steps over)" % over_cap)
+	t.check(game.enemies.count() == wave.cap_at(game.run_state.run_time),
+		"the enemy count reaches the wave's cap (%d of %d)"
+		% [game.enemies.count(), wave.cap_at(game.run_state.run_time)])
 	# Recycling runs before the player moves, so allow one step of player movement past the ring.
 	var limit: float = Spawner.spawn_radius(game.get_viewport_rect().size) + Spawner.RECYCLE_MARGIN \
 		+ game.run_state.move_speed * TestUtils.STEP

@@ -1,6 +1,7 @@
 extends SceneTree
 ## M2 checks: ContentDB lookup, spawning outside the view, caps, closing in, separation,
-## recycling onto the spawn ring, swap-remove and the spatial hash.
+## recycling onto the spawn ring, swap-remove and the spatial hash. Waves that ramp up their
+## spawn rate and cap over time.
 ## Run: godot --headless --path . --script tests/enemy_test.gd
 
 const TEST_DATA_DIR: String = "res://tests/data/"
@@ -14,6 +15,13 @@ const CAP_FRAMES: int = 600
 const CLOSE_IN_SPAWNS: int = 10
 const CLOSE_IN_SECONDS: int = 4
 const SEPARATION_FRAMES: int = 30
+## Ramp check: a 100 s wave from 1/s and 4 alive to 3/s and 20 alive.
+const RAMP_END: float = 100.0
+const RAMP_RATE: Vector2 = Vector2(1.0, 3.0)
+const RAMP_CAP: Vector2i = Vector2i(4, 20)
+## Fast enough to fill the cap within the frames the cap check runs.
+const RAMP_FILL_RATE: float = 60.0
+const RAMP_FILL_FRAMES: int = 120
 
 
 func _initialize() -> void:
@@ -31,6 +39,7 @@ func _initialize() -> void:
 		_check_recycle(t, data)
 		_check_remove(t, data)
 	_check_hash(t)
+	_check_ramp(t)
 	t.finish(self)
 
 
@@ -63,6 +72,34 @@ func _check_spawn_and_cap(t: TestUtils) -> void:
 	t.check(peak == CAP_MAX_ALIVE, "count reaches max_alive and never exceeds it (peak %d)" % peak)
 	t.check(enemies.count_of(TEST_ENEMY_ID) == enemies.count(), "count_of tracks the living rows")
 	enemies.free()
+
+
+func _check_ramp(t: TestUtils) -> void:
+	var wave: WaveData = _wave(RAMP_RATE.x, RAMP_CAP.x)[0]
+	wave.end_time = RAMP_END
+	t.check(wave.rate_at(RAMP_END * 0.5) == RAMP_RATE.x and wave.cap_at(RAMP_END) == RAMP_CAP.x,
+		"a wave with no end values does not ramp")
+	wave.end_spawns_per_second = RAMP_RATE.y
+	wave.end_max_alive = RAMP_CAP.y
+	t.check_near(wave.rate_at(0.0), RAMP_RATE.x, 0.001, "a ramp starts at spawns_per_second")
+	t.check_near(wave.rate_at(RAMP_END * 0.5), (RAMP_RATE.x + RAMP_RATE.y) * 0.5, 0.001,
+		"halfway through, the rate is halfway up")
+	t.check_near(wave.rate_at(RAMP_END), RAMP_RATE.y, 0.001, "it ends at end_spawns_per_second")
+	t.check(wave.cap_at(0.0) == RAMP_CAP.x and wave.cap_at(RAMP_END) == RAMP_CAP.y
+		and wave.cap_at(RAMP_END * 0.5) == (RAMP_CAP.x + RAMP_CAP.y) / 2,
+		"the cap ramps from max_alive to end_max_alive")
+	t.check(wave.peak_cap() == RAMP_CAP.y, "peak_cap is the larger cap")
+	wave.spawns_per_second = RAMP_FILL_RATE
+	wave.end_spawns_per_second = RAMP_FILL_RATE
+	var schedule: Array[WaveData] = [wave]
+	for run_time: float in [0.0, RAMP_END * 0.5]:
+		var enemies: EnemyManager = EnemyManager.new()
+		var spawner: Spawner = Spawner.new(schedule, SEED)
+		for i: int in RAMP_FILL_FRAMES:
+			spawner.update(TestUtils.STEP, run_time, Vector2.ZERO, VIEW_SIZE, enemies)
+		t.check(enemies.count() == wave.cap_at(run_time),
+			"the spawner fills the cap of the moment (%d at %.0f s)" % [wave.cap_at(run_time), run_time])
+		enemies.free()
 
 
 func _check_close_in(t: TestUtils) -> void:

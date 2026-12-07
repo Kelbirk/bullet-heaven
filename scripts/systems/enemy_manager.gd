@@ -7,6 +7,8 @@ extends Node2D
 ## the next query rebuilds it, so a query never sees moved or missing rows.
 ## Projectile hits lower hp during the Collide step, but dead rows stay (and are skipped by
 ## queries) until remove_dead() in the Resolve step.
+## Behaviors (enemy_behaviors.gd) keep their attack state in rows here; a TANK is never pushed
+## by separation, and an enemy winding up an attack flashes and shows its aim line.
 
 ## Fraction of an overlap resolved per second; light, so crowds stay soft-edged.
 const SEPARATION_RATE: float = 30.0
@@ -14,6 +16,12 @@ const SEPARATION_RATE: float = 30.0
 const COINCIDENT_EPSILON: float = 0.001
 ## Golden angle in radians: spreads the push directions of coincident pairs.
 const COINCIDENT_ANGLE_STEP: float = 2.39996
+## Wind-up look: the body blinks to this color every FLASH_PERIOD seconds, and a line of
+## LINE_WIDTH in LINE_COLOR shows where the dash or shot will go.
+const FLASH_COLOR: Color = Color(1.0, 1.0, 1.0, 1.0)
+const FLASH_PERIOD: float = 0.1
+const LINE_COLOR: Color = Color(1.0, 1.0, 1.0, 0.35)
+const LINE_WIDTH: float = 2.0
 
 ## Enemy types seen so far; type_index points into this.
 var defs: Array[EnemyData] = []
@@ -22,6 +30,12 @@ var positions: PackedVector2Array = []
 var hp: PackedFloat32Array = []
 ## Stable id per enemy, never reused within a run.
 var uids: PackedInt32Array = []
+## Attack state per row (EnemyBehaviors.State), seconds left in a wind-up or dash, seconds until
+## the next attack may start, and the direction locked when the wind-up began.
+var state: PackedByteArray = []
+var state_left: PackedFloat32Array = []
+var attack_wait: PackedFloat32Array = []
+var aim: PackedVector2Array = []
 ## Where each enemy removed by the last remove_dead() died, and the xp_value it drops.
 var death_positions: PackedVector2Array = []
 var death_xp: PackedInt32Array = []
@@ -57,6 +71,10 @@ func spawn(data: EnemyData, pos: Vector2) -> int:
 	hp.append(data.max_hp)
 	uids.append(_next_uid)
 	_next_uid += 1
+	state.append(EnemyBehaviors.State.WALK)
+	state_left.append(0.0)
+	attack_wait.append(data.attack_cooldown)
+	aim.append(Vector2.RIGHT)
 	_hash_stale = true
 	_alive_by_id[data.id] = count_of(data.id) + 1
 	return count() - 1
@@ -71,10 +89,18 @@ func remove(index: int) -> void:
 	positions[index] = positions[last]
 	hp[index] = hp[last]
 	uids[index] = uids[last]
+	state[index] = state[last]
+	state_left[index] = state_left[last]
+	attack_wait[index] = attack_wait[last]
+	aim[index] = aim[last]
 	type_index.resize(last)
 	positions.resize(last)
 	hp.resize(last)
 	uids.resize(last)
+	state.resize(last)
+	state_left.resize(last)
+	attack_wait.resize(last)
+	aim.resize(last)
 	_hash_stale = true
 
 
@@ -83,6 +109,10 @@ func clear() -> void:
 	positions.clear()
 	hp.clear()
 	uids.clear()
+	state.clear()
+	state_left.clear()
+	attack_wait.clear()
+	aim.clear()
 	death_positions.clear()
 	death_xp.clear()
 	death_uids.clear()
@@ -93,8 +123,10 @@ func clear() -> void:
 
 
 ## Move step: each enemy runs its behavior toward target (the player) or toward the nearest of
-## decoys (the player's allies) if one is nearer, then overlapping enemies push apart.
-func step(delta: float, target: Vector2, decoys: PackedVector2Array = []) -> void:
+## decoys (the player's allies) if one is nearer, then overlapping enemies push apart. Hostile
+## shots go into shots (none are fired when it is null).
+func step(delta: float, target: Vector2, decoys: PackedVector2Array = [],
+		shots: ProjectileManager = null) -> void:
 	for i: int in count():
 		var goal: Vector2 = target
 		var best_sq: float = positions[i].distance_squared_to(target)
@@ -103,7 +135,7 @@ func step(delta: float, target: Vector2, decoys: PackedVector2Array = []) -> voi
 			if dist_sq < best_sq:
 				goal = decoy
 				best_sq = dist_sq
-		positions[i] = EnemyBehaviors.move(data_at(i), positions[i], goal, delta)
+		EnemyBehaviors.update(self, i, goal, delta, shots)
 	_rebuild_hash()
 	_separate(delta)
 	_rebuild_hash()
@@ -180,14 +212,16 @@ func _rebuild_hash() -> void:
 		_hash.insert(i, positions[i])
 
 
-## Pushes overlapping enemies apart. Expects the hash to hold the current positions.
+## Pushes overlapping enemies apart: each side takes half, except that a TANK takes none from
+## a non-tank, which takes it all. Expects the hash to hold the current positions.
 func _separate(delta: float) -> void:
 	var n: int = count()
-	var strength: float = minf(1.0, SEPARATION_RATE * delta) * 0.5  # each side takes half
+	var strength: float = minf(1.0, SEPARATION_RATE * delta)
 	var push: PackedVector2Array = []
 	push.resize(n)
 	for i: int in n:
 		var radius_i: float = data_at(i).radius
+		var tank_i: bool = _is_tank(i)
 		for j: int in _hash.query(positions[i], radius_i + _max_radius):
 			if j <= i:
 				continue
@@ -198,11 +232,18 @@ func _separate(delta: float) -> void:
 				continue
 			var dir: Vector2 = offset / dist if dist > COINCIDENT_EPSILON \
 				else Vector2.RIGHT.rotated(i * COINCIDENT_ANGLE_STEP)
+			var share_i: float = 0.5
+			if tank_i != _is_tank(j):
+				share_i = 0.0 if tank_i else 1.0
 			var shove: Vector2 = dir * (min_dist - dist) * strength
-			push[i] += shove
-			push[j] -= shove
+			push[i] += shove * share_i
+			push[j] -= shove * (1.0 - share_i)
 	for i: int in n:
 		positions[i] += push[i]
+
+
+func _is_tank(index: int) -> bool:
+	return data_at(index).behavior == EnemyData.Behavior.TANK
 
 
 func _def_index(data: EnemyData) -> int:
@@ -217,4 +258,10 @@ func _def_index(data: EnemyData) -> int:
 func _draw() -> void:
 	for i: int in count():
 		var data: EnemyData = data_at(i)
-		draw_circle(positions[i], data.radius, data.color)
+		var body: Color = data.color
+		if state[i] == EnemyBehaviors.State.WIND_UP:
+			var end: Vector2 = positions[i] + aim[i] * EnemyBehaviors.telegraph_length(data)
+			draw_line(positions[i], end, LINE_COLOR, LINE_WIDTH)
+			if posmod(floori(state_left[i] / FLASH_PERIOD), 2) == 0:
+				body = FLASH_COLOR
+		draw_circle(positions[i], data.radius, body)
