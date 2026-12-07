@@ -285,7 +285,7 @@ Permanent progress (saved to user://save.json)
   "seen_scenes": [],
   "flags": {}
 }
-On load, any key missing from the file is filled from these defaults. version drives migrations: version 1 saves counted stats from 5, so loading one subtracts 5 from each stat.
+On load, any key missing from the file is filled from these defaults. Also on load, every cleared gate's reward_skill_id is added to unlocked_skills, so rewards follow the save: a gate cleared before it had a skill reward still unlocks it. version drives migrations: version 1 saves counted stats from 5, so loading one subtracts 5 from each stat.
 Story (data/story/chapter_01.json and characters.json)
 {
   "id": "ch01_awakening",

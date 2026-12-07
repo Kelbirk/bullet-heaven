@@ -36,9 +36,11 @@ func _ready() -> void:
 	load_save()
 
 
-## Reads the save at save_path (the defaults if there is none). Writes nothing.
+## Reads the save at save_path (the defaults if there is none), then unlocks the skill of every
+## cleared gate (_unlock_cleared_rewards()). Writes nothing; the next save keeps the unlocks.
 func load_save() -> void:
 	data = SaveSystem.read(save_path)
+	_unlock_cleared_rewards()
 	changed.emit()
 
 
@@ -238,3 +240,15 @@ func _change_scene(path: String) -> void:
 func _commit() -> void:
 	save()
 	changed.emit()
+
+
+## Unlocks the reward_skill_id of every cleared gate the save lacks. Rewards follow the save,
+## not the run that cleared the gate, so a gate cleared before it had a skill reward (a save from
+## an older build) still unlocks it.
+func _unlock_cleared_rewards() -> void:
+	ContentDB.ensure_loaded()
+	for id: String in data["cleared_gates"]:
+		var gate: GateData = ContentDB.gate(StringName(id))
+		if gate != null and gate.reward_skill_id != &"" \
+				and not data["unlocked_skills"].has(String(gate.reward_skill_id)):
+			data["unlocked_skills"].append(String(gate.reward_skill_id))

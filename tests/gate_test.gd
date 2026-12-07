@@ -3,6 +3,7 @@ extends SceneTree
 ## gate's duration is up and the waves keep spawning; killing it clears the gate. A first clear saves the
 ## gate's points, the cleared gate, its skill and the rank; a repeat clear gives 1 point, a death
 ## 1 and leaving through the pause menu 0. Locked gates, the pause menu and the results panel.
+## A save that cleared a gate before it had a skill reward gets the skill on load.
 ## Run: godot --headless --path . --script tests/gate_test.gd
 
 const TEST_DATA_DIR: String = "res://tests/data/"
@@ -36,6 +37,7 @@ func _initialize() -> void:
 		_check_death(t, game)
 		await _check_pause(t, game)
 		_check_leave(t, game)
+	_check_reward_on_load(t)
 	t.finish(self)
 
 
@@ -189,3 +191,20 @@ func _check_leave(t: TestUtils, game: Game) -> void:
 		"the results panel shows the leave")
 	game.toggle_pause()
 	t.check(not game.paused_by_menu, "the pause menu does not open once the run has ended")
+
+
+## A save from an older build: the first campaign gate is cleared but its skill is missing.
+## Loading it unlocks the skill, and saving keeps it.
+func _check_reward_on_load(t: TestUtils) -> void:
+	var gate: GateData = ContentDB.campaign_gates()[0]
+	t.check(gate.reward_skill_id != &"", "the first campaign gate rewards a skill (needed below)")
+	var old: Dictionary = SaveSystem.defaults()
+	old["cleared_gates"] = [String(gate.id)]
+	SaveSystem.write(old, Meta.state.save_path)
+	Meta.state.load_save()
+	t.check(Meta.state.unlocked_skills().has(gate.reward_skill_id),
+		"loading a save with a cleared gate unlocks that gate's skill")
+	Meta.state.save()
+	t.check(SaveSystem.read(Meta.state.save_path)["unlocked_skills"].has(String(gate.reward_skill_id)),
+		"the unlock is kept on the next save")
+	Meta.state.use_save(TestUtils.TEST_SAVE_PATH)
