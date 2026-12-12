@@ -4,6 +4,7 @@ extends SceneTree
 ## instructor's Status Window choice at the end of a scene, locked
 ## gates, the gate panel, the status pop-up, movement stopping under panels and scenes, where the
 ## player stands on return from a gate, the hub menu (Esc), and entering a gate from its panel.
+## Also character idle animations: the frame clock and sheet regions.
 ## Run: godot --headless --path . --script tests/hub_test.gd
 
 const HUB_SCENE: String = "res://scenes/hub.tscn"
@@ -13,6 +14,9 @@ const TEST_LAYOUT_PATH: String = "res://tests/data/test_hub_layout.tres"
 const TEST_GATE_ID: StringName = &"test_gate"
 const LOCKED_GATE_ID: StringName = &"test_gate_locked"
 const NPC_ID: StringName = &"instructor"
+## A real sheet: 768x512, frames in a 3-column grid.
+const SHEET_PATH: String = "res://assets/King.png"
+const SHEET_FRAMES: int = 5
 ## A test scene with several lines.
 const LONG_SCENE_ID: StringName = &"test_outro"
 ## One second of simulation at the fixed step.
@@ -35,6 +39,7 @@ func _initialize() -> void:
 	await process_frame  # scene changes need the tree running
 	var hub: Hub = await _load_hub()
 	_check_movement(t, hub)
+	_check_animation(t, hub)
 	await _check_talk(t, hub)
 	_check_talk_status(t, hub)
 	_check_locked_gate(t, hub)
@@ -82,6 +87,23 @@ func _check_movement(t: TestUtils, hub: Hub) -> void:
 	t.check(hub.player.position.distance_to(hub.world.positions[npc])
 		>= HubWorld.NPC_RADIUS + Player.RADIUS - MOVE_TOLERANCE, "the player cannot walk through a character")
 	t.check(hub.world.focus == npc, "a character next to the player is in reach")
+
+
+## The hub's step moves the idle clock on; frames loop and map onto the sheet's grid.
+func _check_animation(t: TestUtils, hub: Hub) -> void:
+	var before: float = hub.world.anim_time
+	_steps(hub, MOVE_FRAMES)
+	t.check_near(hub.world.anim_time - before, MOVE_FRAMES * TestUtils.STEP, 0.001,
+		"stepping the hub advances character animations")
+	var npc := HubNpc.new()
+	npc.sprite_sheet = load(SHEET_PATH) as Texture2D
+	npc.frame_count = SHEET_FRAMES
+	var frame_time: float = 1.0 / npc.frames_per_second
+	t.check(npc.frame_at(0.0) == 0 and npc.frame_at(frame_time * 1.5) == 1, "frames advance with time")
+	t.check(npc.frame_at(frame_time * (SHEET_FRAMES + 0.5)) == 0, "the idle animation loops")
+	var size: Vector2 = Vector2(npc.frame_size)
+	t.check(npc.frame_region(2) == Rect2(Vector2(size.x * 2.0, 0.0), size)
+		and npc.frame_region(3) == Rect2(Vector2(0.0, size.y), size), "frames read left to right, then down")
 
 
 ## Talking plays the character's scene (with a ! until seen); movement stops meanwhile. The

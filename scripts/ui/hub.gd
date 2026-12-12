@@ -61,8 +61,9 @@ func _physics_process(delta: float) -> void:
 
 
 ## Moves the player one fixed step (nothing moves while a panel or scene is open) and finds
-## what is in interact reach.
+## what is in interact reach. Characters' idle animations run even while blocked.
 func step(delta: float) -> void:
+	world.advance(delta)
 	if is_blocked():
 		player.velocity = Vector2.ZERO
 		world.focus = -1

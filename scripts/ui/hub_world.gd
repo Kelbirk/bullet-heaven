@@ -1,8 +1,9 @@
 class_name HubWorld
 extends Node2D
 ## The walkable hub's contents (docs/design.md, "The hub"), from a HubLayout: the floor, gate
-## portals colored by rank and labeled with rank, name and Cleared or Locked, and characters with
-## their names and a ! while they have a scene not seen yet. Draws everything in one _draw(),
+## portals colored by rank and labeled with rank, name and Cleared or Locked, and characters (an
+## idle animation from their HubNpc sheet, else a colored circle) with their names and a ! while
+## they have a scene not seen yet. Draws everything in one _draw(),
 ## plus an interact prompt under whatever is in reach (focus). Things are solid: push_out()
 ## keeps the player out of them. Rows in parallel arrays, like the run's managers.
 
@@ -44,6 +45,8 @@ var radii: PackedFloat32Array = []
 var npcs: Array[HubNpc] = []
 ## The row in interact reach (set by the hub each step), or -1.
 var focus: int = -1
+## Seconds of idle animation so far; advance() moves it on.
+var anim_time: float = 0.0
 
 
 ## Fills the rows from a layout. Gates it places that ContentDB does not know are left out
@@ -62,6 +65,11 @@ func setup(next: HubLayout) -> void:
 	for npc: HubNpc in layout.npcs:
 		_add(Kind.NPC, npc.character_id, npc.position, NPC_RADIUS, npc)
 	queue_redraw()
+
+
+## Moves character idle animations on by delta seconds.
+func advance(delta: float) -> void:
+	anim_time += delta
 
 
 func count() -> int:
@@ -137,11 +145,12 @@ func _draw() -> void:
 			_draw_npc(i)
 	if focus >= 0 and focus < count():
 		var pos: Vector2 = positions[focus]
-		draw_arc(pos, radii[focus] + FOCUS_GAP, 0.0, TAU, ARC_POINTS, FOCUS_COLOR, FOCUS_WIDTH)
+		if not _has_sprite(focus):  # a ring around a whole sprite would be huge; the prompt shows it
+			draw_arc(pos, radii[focus] + FOCUS_GAP, 0.0, TAU, ARC_POINTS, FOCUS_COLOR, FOCUS_WIDTH)
 		var prompt_id: StringName = &"prompt_gate" if kinds[focus] == Kind.GATE else &"prompt_talk"
 		var prompt: String = SystemMessages.text(prompt_id,
 			{ "key": MessagePanel.action_key_name(INTERACT_ACTION) })
-		_label(pos + Vector2(0.0, radii[focus] + LABEL_GAP + LABEL_FONT_SIZE * 2.0), prompt, FOCUS_COLOR)
+		_label(pos + Vector2(0.0, _extent(focus) + LABEL_GAP + LABEL_FONT_SIZE * 2.0), prompt, FOCUS_COLOR)
 
 
 func _draw_gate(i: int) -> void:
@@ -156,12 +165,34 @@ func _draw_gate(i: int) -> void:
 
 func _draw_npc(i: int) -> void:
 	var character: StoryManager.Character = StoryManager.character(ids[i])
-	var color: Color = character.color if character != null else StoryManager.FALLBACK_COLOR
-	draw_circle(positions[i], radii[i], color)
+	if _has_sprite(i):
+		_draw_sprite(i)
+	else:
+		var color: Color = character.color if character != null else StoryManager.FALLBACK_COLOR
+		draw_circle(positions[i], radii[i], color)
 	var name_text: String = character.display_name if character != null else String(ids[i])
-	_label(positions[i] + Vector2(0.0, radii[i] + LABEL_GAP + LABEL_FONT_SIZE), name_text, TEXT_COLOR)
+	_label(positions[i] + Vector2(0.0, _extent(i) + LABEL_GAP + LABEL_FONT_SIZE), name_text, TEXT_COLOR)
 	if has_unseen(npcs[i]):
-		_label(positions[i] - Vector2(0.0, radii[i] + LABEL_GAP), UNSEEN_MARK, FOCUS_COLOR)
+		_label(positions[i] - Vector2(0.0, _extent(i) + LABEL_GAP), UNSEEN_MARK, FOCUS_COLOR)
+
+
+## The current idle frame, centered on the character like the player's sprite.
+func _draw_sprite(i: int) -> void:
+	var npc: HubNpc = npcs[i]
+	var size: Vector2 = Vector2(npc.frame_size)
+	draw_set_transform(positions[i], 0.0, Vector2(-1.0 if npc.flip_h else 1.0, 1.0))
+	draw_texture_rect_region(npc.sprite_sheet, Rect2(-size * 0.5, size),
+		npc.frame_region(npc.frame_at(anim_time)))
+	draw_set_transform(Vector2.ZERO)
+
+
+func _has_sprite(i: int) -> bool:
+	return npcs[i] != null and npcs[i].sprite_sheet != null
+
+
+## How far labels sit above and below a row's center: half the frame for a sprite, else the radius.
+func _extent(i: int) -> float:
+	return npcs[i].frame_size.y * 0.5 if _has_sprite(i) else radii[i]
 
 
 ## Text centered on x, with its baseline at y.

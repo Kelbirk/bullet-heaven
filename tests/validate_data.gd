@@ -223,6 +223,8 @@ func _check_hub_layout(t: TestUtils, path: String, gates: Dictionary[StringName,
 			"%s: %s has scenes and a flag (or empty) per scene" % [path, npc.character_id])
 		for scene_id: StringName in npc.scenes:
 			t.check(StoryManager.has_scene(scene_id), "%s: %s scene %s exists" % [path, npc.character_id, scene_id])
+		if npc.sprite_sheet != null:
+			_check_npc_sprite(t, path, npc)
 		spots.append(npc.position)
 		radii.append(HubWorld.NPC_RADIUS)
 	var start: Vector2 = layout.bounds.get_center()
@@ -249,3 +251,16 @@ func _check_requires(t: TestUtils, gates: Dictionary[StringName, GateData]) -> v
 				break
 			seen.append(next)
 			next = gates[next].requires
+
+
+## A character's sheet holds frame_count whole frames at a positive frame rate.
+func _check_npc_sprite(t: TestUtils, path: String, npc: HubNpc) -> void:
+	var sheet: Vector2i = Vector2i(npc.sprite_sheet.get_width(), npc.sprite_sheet.get_height())
+	var ok_size: bool = npc.frame_size.x > 0 and npc.frame_size.y > 0 \
+		and sheet.x % npc.frame_size.x == 0 and sheet.y % npc.frame_size.y == 0
+	t.check(ok_size, "%s: %s's sheet is a whole grid of frames" % [path, npc.character_id])
+	if ok_size:
+		var cells: int = (sheet.x / npc.frame_size.x) * (sheet.y / npc.frame_size.y)
+		t.check(npc.frame_count >= 1 and npc.frame_count <= cells,
+			"%s: %s's frame_count fits the sheet" % [path, npc.character_id])
+	t.check(npc.frames_per_second > 0.0, "%s: %s animates at a positive rate" % [path, npc.character_id])
