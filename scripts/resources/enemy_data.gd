@@ -34,3 +34,10 @@ enum Behavior { CHASE, CHARGER, RANGED, TANK }
 @export var real_color: Color = Color.GRAY
 ## True for scripted-loss champions.
 @export var unkillable: bool = false
+
+@export_group("Sprite")
+## A looping walk animation (data/enemies/sprites/*.tres), drawn centered on the enemy at
+## SpriteLoop.ART_SCALE and mirrored to face its target (sheets face right). Without one the enemy is
+## drawn as a circle of radius in color.
+@export var sprite_frames: SpriteFrames
+@export var animation: StringName = &"walk"

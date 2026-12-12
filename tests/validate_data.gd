@@ -94,6 +94,8 @@ func _check_enemy(t: TestUtils, e: EnemyData, path: String,
 	t.check(e.speed > 0.0, "%s: speed > 0" % path)
 	t.check(e.radius > 0.0, "%s: radius > 0" % path)
 	t.check(e.attack_cooldown > 0.0, "%s: attack_cooldown > 0" % path)
+	if e.sprite_frames != null:
+		_check_sprite(t, "%s: the walk animation" % path, e.sprite_frames, e.animation)
 	if e.behavior in [EnemyData.Behavior.CHARGER, EnemyData.Behavior.RANGED]:
 		t.check(e.attack_range > 0.0, "%s: an attacking behavior has attack_range > 0" % path)
 		t.check(e.attack_speed > 0.0, "%s: an attacking behavior has attack_speed > 0" % path)
@@ -224,7 +226,8 @@ func _check_hub_layout(t: TestUtils, path: String, gates: Dictionary[StringName,
 		for scene_id: StringName in npc.scenes:
 			t.check(StoryManager.has_scene(scene_id), "%s: %s scene %s exists" % [path, npc.character_id, scene_id])
 		if npc.sprite_frames != null:
-			_check_npc_sprite(t, path, npc)
+			_check_sprite(t, "%s: %s's idle animation" % [path, npc.character_id], npc.sprite_frames,
+				npc.animation)
 		spots.append(npc.position)
 		radii.append(HubWorld.NPC_RADIUS)
 	var start: Vector2 = layout.bounds.get_center()
@@ -253,16 +256,14 @@ func _check_requires(t: TestUtils, gates: Dictionary[StringName, GateData]) -> v
 			next = gates[next].requires
 
 
-## A character's idle animation has frames, each with a texture and a positive duration, and plays
-## at a positive speed.
-func _check_npc_sprite(t: TestUtils, path: String, npc: HubNpc) -> void:
-	var frames: SpriteFrames = npc.sprite_frames
-	var who: String = "%s: %s's idle animation" % [path, npc.character_id]
-	t.check(frames.has_animation(npc.animation), "%s exists" % who)
-	if not frames.has_animation(npc.animation):
+## A sprite animation exists, has frames, each with a texture and a positive duration, and
+## plays at a positive speed. who names it in failure messages.
+func _check_sprite(t: TestUtils, who: String, frames: SpriteFrames, animation: StringName) -> void:
+	t.check(frames.has_animation(animation), "%s exists" % who)
+	if not frames.has_animation(animation):
 		return
-	t.check(frames.get_frame_count(npc.animation) > 0 and frames.get_animation_speed(npc.animation) > 0.0,
+	t.check(frames.get_frame_count(animation) > 0 and frames.get_animation_speed(animation) > 0.0,
 		"%s has frames and a positive speed" % who)
-	for f: int in frames.get_frame_count(npc.animation):
-		t.check(frames.get_frame_texture(npc.animation, f) != null
-			and frames.get_frame_duration(npc.animation, f) > 0.0, "%s frame %d is drawable" % [who, f])
+	for f: int in frames.get_frame_count(animation):
+		t.check(frames.get_frame_texture(animation, f) != null
+			and frames.get_frame_duration(animation, f) > 0.0, "%s frame %d is drawable" % [who, f])

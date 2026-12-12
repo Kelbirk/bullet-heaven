@@ -180,7 +180,8 @@ func _draw_npc(i: int) -> void:
 func _draw_sprite(i: int) -> void:
 	var npc: HubNpc = npcs[i]
 	var texture: Texture2D = npc.frame_texture(anim_time)
-	draw_set_transform(positions[i], 0.0, Vector2(-1.0 if npc.flip_h else 1.0, 1.0))
+	draw_set_transform(positions[i], 0.0,
+		Vector2(-1.0 if npc.flip_h else 1.0, 1.0) * SpriteLoop.ART_SCALE)
 	draw_texture(texture, -texture.get_size() * 0.5)
 	draw_set_transform(Vector2.ZERO)
 
@@ -191,7 +192,9 @@ func _has_sprite(i: int) -> bool:
 
 ## How far labels sit above and below a row's center: half the frame for a sprite, else the radius.
 func _extent(i: int) -> float:
-	return npcs[i].frame_texture(0.0).get_height() * 0.5 if _has_sprite(i) else radii[i]
+	if _has_sprite(i):
+		return npcs[i].frame_texture(0.0).get_height() * SpriteLoop.ART_SCALE * 0.5
+	return radii[i]
 
 
 ## Text centered on x, with its baseline at y.

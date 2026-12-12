@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="EnemyData" format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/enemy_data.gd" id="1_oxjmn"]
+[ext_resource type="SpriteFrames" path="res://data/enemies/sprites/bandit_walk.tres" id="2_sprite"]
 
 [resource]
 script = ExtResource("1_oxjmn")
@@ -9,3 +10,4 @@ fantasy_name = "[Placeholder] Bandit Thug"
 real_name = "[Placeholder] Thief"
 color = Color(0.85, 0.3, 0.25, 1)
 real_color = Color(0.55, 0.55, 0.5, 1)
+sprite_frames = ExtResource("2_sprite")

@@ -1,7 +1,7 @@
 extends SceneTree
 ## M2 checks: ContentDB lookup, spawning outside the view, caps, closing in, separation,
 ## recycling onto the spawn ring, swap-remove and the spatial hash. Waves that ramp up their
-## spawn rate and cap over time.
+## spawn rate and cap over time. Sprite enemies: walk frames, phase offsets and facing.
 ## Run: godot --headless --path . --script tests/enemy_test.gd
 
 const TEST_DATA_DIR: String = "res://tests/data/"
@@ -22,6 +22,11 @@ const RAMP_CAP: Vector2i = Vector2i(4, 20)
 ## Fast enough to fill the cap within the frames the cap check runs.
 const RAMP_FILL_RATE: float = 60.0
 const RAMP_FILL_FRAMES: int = 120
+## Sprite check: an enemy starts here and walks toward targets left of, then straight above, it
+## (stepping 1.5 frames, clear of a frame boundary).
+const SPRITE_START: Vector2 = Vector2(500.0, 0.0)
+const TARGET_LEFT: Vector2 = Vector2(0.0, 0.0)
+const TARGET_ABOVE_OFFSET: Vector2 = Vector2(0.0, -300.0)
 
 
 func _initialize() -> void:
@@ -40,6 +45,8 @@ func _initialize() -> void:
 		_check_remove(t, data)
 	_check_hash(t)
 	_check_ramp(t)
+	if data != null:
+		_check_sprites(t, data)
 	t.finish(self)
 
 
@@ -177,3 +184,27 @@ func _check_hash(t: TestUtils) -> void:
 	var found: PackedInt32Array = hash.query(Vector2.ZERO, 40.0)
 	t.check(0 in found and 1 in found, "hash query finds nearby indexes, across negative cells")
 	t.check(not (2 in found), "hash query skips distant indexes")
+
+
+## The basic enemy walks its sprite loop, faces its goal and keeps the facing when the goal is
+## straight above; neighbours are at different points in the loop; spriteless types draw circles.
+func _check_sprites(t: TestUtils, plain: EnemyData) -> void:
+	var basic: EnemyData = ContentDB.enemy(TestUtils.BASIC_ENEMY_ID)
+	t.check(basic.sprite_frames != null, "the basic enemy has a walk animation")
+	var enemies: EnemyManager = EnemyManager.new()
+	enemies.spawn(basic, SPRITE_START)
+	enemies.spawn(basic, SPRITE_START)
+	enemies.spawn(plain, SPRITE_START)
+	t.check(enemies.frame_texture(2) == null, "a type without sprite_frames has no frame")
+	t.check(enemies.frame_texture(0) != enemies.frame_texture(1), "neighbours start at different frames")
+	var first: Texture2D = enemies.frame_texture(0)
+	var frame_time: float = 1.5 / basic.sprite_frames.get_animation_speed(basic.animation)
+	t.check(enemies.facing_left[0] == 0, "a new enemy faces right")
+	enemies.step(frame_time, TARGET_LEFT)
+	t.check(enemies.frame_texture(0) != first, "stepping moves the walk loop on")
+	t.check(enemies.facing_left[0] == 1, "an enemy faces a goal on its left")
+	enemies.step(TestUtils.STEP, enemies.positions[0] + TARGET_ABOVE_OFFSET)
+	t.check(enemies.facing_left[0] == 1, "a goal straight above keeps the facing")
+	enemies.remove(0)
+	t.check(enemies.facing_left.size() == enemies.count(), "remove shrinks the facing array")
+	enemies.free()

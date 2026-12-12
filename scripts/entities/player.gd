@@ -31,6 +31,7 @@ var facing: Vector2 = Vector2.RIGHT
 func _ready() -> void:
 	health_bar.width = RADIUS * 2.0
 	health_bar.position = Vector2(0.0, RADIUS + HEALTH_BAR_GAP)
+	animation.scale = Vector2.ONE * SpriteLoop.ART_SCALE
 
 
 ## Back to the start of a run: at the origin, still, facing right, fully visible.

@@ -9,6 +9,8 @@ extends Node2D
 ## queries) until remove_dead() in the Resolve step.
 ## Behaviors (enemy_behaviors.gd) keep their attack state in rows here; a TANK is never pushed
 ## by separation, and an enemy winding up an attack flashes and shows its aim line.
+## Types with sprite_frames draw that walk loop facing their goal, each enemy at its own point in
+## the loop so crowds do not march in step, sorted top to bottom so lower sprites overlap.
 
 ## Fraction of an overlap resolved per second; light, so crowds stay soft-edged.
 const SEPARATION_RATE: float = 30.0
@@ -22,6 +24,12 @@ const FLASH_COLOR: Color = Color(1.0, 1.0, 1.0, 1.0)
 const FLASH_PERIOD: float = 0.1
 const LINE_COLOR: Color = Color(1.0, 1.0, 1.0, 0.35)
 const LINE_WIDTH: float = 2.0
+## A sprite winding up blinks to this brightness instead of FLASH_COLOR.
+const SPRITE_FLASH_MODULATE: Color = Color(2.5, 2.5, 2.5, 1.0)
+## Seconds between the loop starts of successive uids.
+const ANIM_PHASE_STEP: float = 0.618034
+## A goal closer than this horizontally keeps the facing, so enemies straight above do not flicker.
+const FACING_DEADZONE: float = 2.0
 
 ## Enemy types seen so far; type_index points into this.
 var defs: Array[EnemyData] = []
@@ -36,6 +44,10 @@ var state: PackedByteArray = []
 var state_left: PackedFloat32Array = []
 var attack_wait: PackedFloat32Array = []
 var aim: PackedVector2Array = []
+## 1 when the row's sprite is mirrored to face left.
+var facing_left: PackedByteArray = []
+## Seconds of walk animation so far; step() moves it on.
+var anim_time: float = 0.0
 ## Where each enemy removed by the last remove_dead() died, and the xp_value it drops.
 var death_positions: PackedVector2Array = []
 var death_xp: PackedInt32Array = []
@@ -49,6 +61,8 @@ var _max_radius: float = 0.0
 var _hash: SpatialHash = SpatialHash.new()
 var _hash_stale: bool = false
 var _next_uid: int = 0
+## Per def: SpriteLoop.frame_ends() of its walk loop, empty without one.
+var _frame_ends: Array[PackedFloat32Array] = []
 
 
 func count() -> int:
@@ -75,6 +89,7 @@ func spawn(data: EnemyData, pos: Vector2) -> int:
 	state_left.append(0.0)
 	attack_wait.append(data.attack_cooldown)
 	aim.append(Vector2.RIGHT)
+	facing_left.append(0)
 	_hash_stale = true
 	_alive_by_id[data.id] = count_of(data.id) + 1
 	return count() - 1
@@ -93,6 +108,7 @@ func remove(index: int) -> void:
 	state_left[index] = state_left[last]
 	attack_wait[index] = attack_wait[last]
 	aim[index] = aim[last]
+	facing_left[index] = facing_left[last]
 	type_index.resize(last)
 	positions.resize(last)
 	hp.resize(last)
@@ -101,6 +117,7 @@ func remove(index: int) -> void:
 	state_left.resize(last)
 	attack_wait.resize(last)
 	aim.resize(last)
+	facing_left.resize(last)
 	_hash_stale = true
 
 
@@ -113,6 +130,7 @@ func clear() -> void:
 	state_left.clear()
 	attack_wait.clear()
 	aim.clear()
+	facing_left.clear()
 	death_positions.clear()
 	death_xp.clear()
 	death_uids.clear()
@@ -127,6 +145,7 @@ func clear() -> void:
 ## shots go into shots (none are fired when it is null).
 func step(delta: float, target: Vector2, decoys: PackedVector2Array = [],
 		shots: ProjectileManager = null) -> void:
+	anim_time += delta
 	for i: int in count():
 		var goal: Vector2 = target
 		var best_sq: float = positions[i].distance_squared_to(target)
@@ -136,6 +155,9 @@ func step(delta: float, target: Vector2, decoys: PackedVector2Array = [],
 				goal = decoy
 				best_sq = dist_sq
 		EnemyBehaviors.update(self, i, goal, delta, shots)
+		var dx: float = goal.x - positions[i].x
+		if absf(dx) > FACING_DEADZONE:
+			facing_left[i] = 1 if dx < 0.0 else 0
 	_rebuild_hash()
 	_separate(delta)
 	_rebuild_hash()
@@ -251,17 +273,38 @@ func _def_index(data: EnemyData) -> int:
 		return _def_lookup[data.id]
 	defs.append(data)
 	_def_lookup[data.id] = defs.size() - 1
+	_frame_ends.append(SpriteLoop.frame_ends(data.sprite_frames, data.animation))
 	_max_radius = maxf(_max_radius, data.radius)
 	return defs.size() - 1
 
 
+## The walk frame row index shows now, or null if its type has no sprite.
+func frame_texture(index: int) -> Texture2D:
+	var ends: PackedFloat32Array = _frame_ends[type_index[index]]
+	if ends.is_empty():
+		return null
+	var data: EnemyData = data_at(index)
+	var frame: int = SpriteLoop.frame_at(ends, anim_time + uids[index] * ANIM_PHASE_STEP)
+	return data.sprite_frames.get_frame_texture(data.animation, frame)
+
+
 func _draw() -> void:
-	for i: int in count():
+	var order: Array[int] = []
+	order.assign(range(count()))
+	order.sort_custom(func(a: int, b: int) -> bool: return positions[a].y < positions[b].y)
+	for i: int in order:
 		var data: EnemyData = data_at(i)
-		var body: Color = data.color
+		var flashing: bool = false
 		if state[i] == EnemyBehaviors.State.WIND_UP:
 			var end: Vector2 = positions[i] + aim[i] * EnemyBehaviors.telegraph_length(data)
 			draw_line(positions[i], end, LINE_COLOR, LINE_WIDTH)
-			if posmod(floori(state_left[i] / FLASH_PERIOD), 2) == 0:
-				body = FLASH_COLOR
-		draw_circle(positions[i], data.radius, body)
+			flashing = posmod(floori(state_left[i] / FLASH_PERIOD), 2) == 0
+		var texture: Texture2D = frame_texture(i)
+		if texture == null:
+			draw_circle(positions[i], data.radius, FLASH_COLOR if flashing else data.color)
+			continue
+		draw_set_transform(positions[i], 0.0,
+			Vector2(-1.0 if facing_left[i] else 1.0, 1.0) * SpriteLoop.ART_SCALE)
+		draw_texture(texture, -texture.get_size() * 0.5,
+			SPRITE_FLASH_MODULATE if flashing else Color.WHITE)
+	draw_set_transform(Vector2.ZERO)

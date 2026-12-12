@@ -27,18 +27,7 @@ extends Resource
 ## The frame shown time seconds into the loop, honoring the animation's speed and each frame's
 ## relative duration.
 func frame_at(time: float) -> int:
-	var count: int = sprite_frames.get_frame_count(animation)
-	var total: float = 0.0
-	for i: int in count:
-		total += sprite_frames.get_frame_duration(animation, i)
-	if count == 0 or total <= 0.0:
-		return 0
-	var left: float = fmod(time * sprite_frames.get_animation_speed(animation), total)
-	for i: int in count:
-		left -= sprite_frames.get_frame_duration(animation, i)
-		if left < 0.0:
-			return i
-	return count - 1
+	return SpriteLoop.frame_at(SpriteLoop.frame_ends(sprite_frames, animation), time)
 
 
 func frame_texture(time: float) -> Texture2D:
