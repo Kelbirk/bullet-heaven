@@ -123,7 +123,7 @@ func _check_crowd(t: TestUtils, game: Game, data: EnemyData) -> void:
 	var min_alpha: float = 1.0
 	for f: int in WINDOW_FRAMES - 1:
 		game.step(TestUtils.STEP)
-		min_alpha = minf(min_alpha, game.player.self_modulate.a)
+		min_alpha = minf(min_alpha, game.player.animation.modulate.a)
 		t.check(game.player.health_bar.modulate.a == 1.0 and game.player.modulate.a == 1.0,
 			"the health bar does not blink")
 	t.check(min_alpha < 1.0, "the player blinks while invulnerable")
@@ -177,6 +177,6 @@ func _check_restart(t: TestUtils, game: Game) -> void:
 	t.check(not game.results_panel.visible, "restart hides the results panel")
 	t.check(health_events.size() == 1 and health_events[0] == RunState.BASE_MAX_HP
 		and game.player.health_bar.hp == state.hp, "restart refills the health bar")
-	t.check(game.player.self_modulate.a == 1.0, "restart leaves the player fully visible")
+	t.check(game.player.animation.modulate.a == 1.0, "restart leaves the player fully visible")
 	TestUtils.step_game(game, 1)
 	t.check(state.frame == 1, "the new run steps")

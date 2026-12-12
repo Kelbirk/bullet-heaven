@@ -69,6 +69,20 @@ func _check_movement(t: TestUtils, game: Game) -> void:
 	t.check(game.player.position == start, "player stops after release")
 	t.check(game.player.facing.is_equal_approx(Vector2.ONE.normalized()), "facing keeps the last direction")
 	t.check(game.camera.position == game.player.position, "camera still on the player after stopping")
+	t.check(not game.player.animation.flip_h, "the sprite faces right after moving right")
+
+	TestUtils.hold([&"move_left"])
+	TestUtils.step_game(game, 1)
+	t.check(game.player.animation.flip_h, "the sprite flips to face left when moving left")
+	TestUtils.release_all()
+	TestUtils.hold([&"move_up"])
+	TestUtils.step_game(game, 1)
+	t.check(game.player.animation.flip_h, "moving straight up keeps the last left/right look")
+	TestUtils.release_all()
+	TestUtils.hold([&"move_right"])
+	TestUtils.step_game(game, 1)
+	t.check(not game.player.animation.flip_h, "the sprite faces right again when moving right")
+	TestUtils.release_all()
 	t.check(game.grid.view_center == game.camera.position, "grid view follows the camera")
 
 

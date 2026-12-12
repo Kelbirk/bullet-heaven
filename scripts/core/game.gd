@@ -269,5 +269,4 @@ func _render() -> void:
 	weapon_fx.state = run_state
 	weapon_fx.origin = player.position
 	weapon_fx.queue_redraw()
-	player.queue_redraw()
 

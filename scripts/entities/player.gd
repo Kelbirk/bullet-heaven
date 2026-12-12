@@ -1,6 +1,6 @@
 class_name Player
 extends Node2D
-## The protagonist: a code-drawn circle moved by the move_* input actions.
+## The protagonist: an animated sprite moved by the move_* input actions.
 ## No physics body; collision is distance checks on RADIUS (docs/design.md, "Scenes").
 ## game.gd calls read_input() and move() from step(), in that order. Run data such as move
 ## speed and invulnerability lives in RunState and is passed in. The HealthBar child sits just
@@ -8,11 +8,6 @@ extends Node2D
 
 ## Collision and draw radius in pixels.
 const RADIUS: float = 12.0
-const BODY_COLOR: Color = Color(0.35, 0.75, 1.0)
-const FACING_COLOR: Color = Color(1.0, 1.0, 1.0)
-const FACING_LINE_WIDTH: float = 3.0
-## Facing line length as a multiple of RADIUS.
-const FACING_LINE_SCALE: float = 1.6
 ## Seconds per on/off phase of the blink while invulnerable.
 const BLINK_INTERVAL: float = 0.08
 ## Opacity during the "off" phase of the blink.
@@ -26,6 +21,8 @@ var velocity: Vector2 = Vector2.ZERO
 var facing: Vector2 = Vector2.RIGHT
 
 @onready var health_bar: HealthBar = $HealthBar
+## Walk animation. The art faces right; flip_h mirrors it when moving left.
+@onready var animation: AnimatedSprite2D = $AnimatedSprite2D
 
 
 func _ready() -> void:
@@ -38,7 +35,8 @@ func reset() -> void:
 	position = Vector2.ZERO
 	velocity = Vector2.ZERO
 	facing = Vector2.RIGHT
-	self_modulate.a = 1.0
+	animation.flip_h = false
+	animation.modulate.a = 1.0
 
 
 ## Input step: reads the move actions and sets velocity. Diagonals are capped at move_speed.
@@ -46,7 +44,13 @@ func read_input(move_speed: float) -> void:
 	var direction: Vector2 = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 	velocity = direction * move_speed
 	if not direction.is_zero_approx():
+		animation.play(&"Walking")
 		facing = direction.normalized()
+		# Pure up/down movement keeps the last left/right look.
+		if not is_zero_approx(direction.x):
+			animation.flip_h = direction.x < 0.0
+	else:
+		animation.stop()
 
 
 ## Move step: advances the position by the current velocity.
@@ -59,13 +63,8 @@ func set_health(hp: float, max_hp: float) -> void:
 	health_bar.set_health(hp, max_hp)
 
 
-## Blinks the body (not the health bar) while invulnerable_left > 0, so the damage window
+## Blinks the sprite (not the health bar) while invulnerable_left > 0, so the damage window
 ## is visible.
 func show_invulnerability(invulnerable_left: float) -> void:
 	var off_phase: bool = invulnerable_left > 0.0 and int(invulnerable_left / BLINK_INTERVAL) % 2 == 1
-	self_modulate.a = BLINK_ALPHA if off_phase else 1.0
-
-
-func _draw() -> void:
-	draw_circle(Vector2.ZERO, RADIUS, BODY_COLOR)
-	draw_line(Vector2.ZERO, facing * RADIUS * FACING_LINE_SCALE, FACING_COLOR, FACING_LINE_WIDTH)
+	animation.modulate.a = BLINK_ALPHA if off_phase else 1.0

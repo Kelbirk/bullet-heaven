@@ -218,7 +218,6 @@ func _render() -> void:
 	grid.view_center = camera.position
 	grid.queue_redraw()
 	world.queue_redraw()
-	player.queue_redraw()
 
 
 func _build() -> void:
