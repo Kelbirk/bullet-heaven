@@ -12,6 +12,7 @@ The spec is `docs/design.md`: read it at the start of every session.
 - Smoke run: `godot --headless --path . --quit-after 120`
 - Tests: `tests/run_all.sh` (import, every test script and the data validation; exits non-zero on any failure).
   A single test: `godot --headless --path . --script tests/<name>.gd`
+- Benchmark: `tests/bench.gd` (also run by `run_all.sh`) plays a run at the ceiling (150 enemies, 100 shots) and fails over its step and frame budgets; a 2x stress pass also fails if cost grows much faster than the load. It prints its timings. If a change makes it fail, find the cost; don't raise a budget without asking.
 - No test framework: tests are plain `extends SceneTree` scripts using `TestUtils` (`tests/test_utils.gd`) and ending with `t.finish(self)`, which prints `[PASS]` and quits 0, or quits 1.
 - `run_all.sh` fails on a non-zero exit, a timeout (a script error leaves Godot hanging), any `SCRIPT ERROR`/`ERROR:`/`WARNING:` line, or a missing `[PASS]`.
 - Change project settings through `ProjectSettings` from a one-off script, not by hand.

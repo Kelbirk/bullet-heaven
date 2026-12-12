@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Runs the full check: import, smoke run of the main scene, then every tests/*_test.gd script
-# (and tests/validate_data.gd once it exists). Exits non-zero if anything fails, or if Godot
-# prints a script error or warning anywhere in the output.
+# Runs the full check: import, smoke run of the main scene, then every tests/*_test.gd script,
+# tests/validate_data.gd and the benchmark, tests/bench.gd, whose timings are printed. Exits
+# non-zero if anything fails, or if Godot prints a script error or warning anywhere in the output.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -50,6 +50,10 @@ for script in tests/*_test.gd tests/validate_data.gd; do
 	[ -f "$script" ] || continue
 	run "$script" "[PASS]" "$GODOT" --headless --path . --script "$script"
 done
+
+# Last, so the timings are not skewed by imports; its numbers are worth seeing on a pass too.
+run "tests/bench.gd" "[PASS]" "$GODOT" --headless --path . --script tests/bench.gd
+grep '^bench' "$LOG" | sed 's/^/      /'
 
 if [ "$FAILED" -ne 0 ]; then
 	echo "RESULT: FAIL"
