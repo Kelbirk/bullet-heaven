@@ -249,6 +249,7 @@ func _emit_xp() -> void:
 
 func _end_run(result: StringName) -> void:
 	run_state.ended = true
+	player.stand_still()
 	run_state.result = result
 	run_state.invuln_left = 0.0
 	GateRewards.settle(run_state, gate)

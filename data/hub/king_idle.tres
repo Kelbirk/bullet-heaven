@@ -1,0 +1,46 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" uid="uid://yopy80tqa61b" path="res://assets/King.png" id="1_woe3j"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_xi5jc"]
+atlas = ExtResource("1_woe3j")
+region = Rect2(0, 0, 256, 256)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_guns0"]
+atlas = ExtResource("1_woe3j")
+region = Rect2(256, 0, 256, 256)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vf1c7"]
+atlas = ExtResource("1_woe3j")
+region = Rect2(512, 0, 256, 256)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_10pts"]
+atlas = ExtResource("1_woe3j")
+region = Rect2(0, 256, 256, 256)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_pgdpy"]
+atlas = ExtResource("1_woe3j")
+region = Rect2(256, 256, 256, 256)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_xi5jc")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_guns0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vf1c7")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_10pts")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_pgdpy")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 6.0
+}]

@@ -70,10 +70,13 @@ func _check_movement(t: TestUtils, game: Game) -> void:
 	t.check(game.player.facing.is_equal_approx(Vector2.ONE.normalized()), "facing keeps the last direction")
 	t.check(game.camera.position == game.player.position, "camera still on the player after stopping")
 	t.check(not game.player.animation.flip_h, "the sprite faces right after moving right")
+	t.check(game.player.animation.animation == Player.IDLE_ANIMATION and game.player.animation.is_playing(),
+		"the hero idles while standing still")
 
 	TestUtils.hold([&"move_left"])
 	TestUtils.step_game(game, 1)
 	t.check(game.player.animation.flip_h, "the sprite flips to face left when moving left")
+	t.check(game.player.animation.animation == Player.WALK_ANIMATION, "the hero walks while moving")
 	TestUtils.release_all()
 	TestUtils.hold([&"move_up"])
 	TestUtils.step_game(game, 1)

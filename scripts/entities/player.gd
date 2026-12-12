@@ -12,6 +12,9 @@ const RADIUS: float = 12.0
 const BLINK_INTERVAL: float = 0.08
 ## Opacity during the "off" phase of the blink.
 const BLINK_ALPHA: float = 0.25
+## SpriteFrames animations in player.tscn.
+const WALK_ANIMATION: StringName = &"Walking"
+const IDLE_ANIMATION: StringName = &"Idle"
 ## Gap in pixels between the bottom of the body and the health bar.
 const HEALTH_BAR_GAP: float = 4.0
 
@@ -21,7 +24,7 @@ var velocity: Vector2 = Vector2.ZERO
 var facing: Vector2 = Vector2.RIGHT
 
 @onready var health_bar: HealthBar = $HealthBar
-## Walk animation. The art faces right; flip_h mirrors it when moving left.
+## Walks while moving, idles while still. The art faces right; flip_h mirrors it when moving left.
 @onready var animation: AnimatedSprite2D = $AnimatedSprite2D
 
 
@@ -36,6 +39,7 @@ func reset() -> void:
 	velocity = Vector2.ZERO
 	facing = Vector2.RIGHT
 	animation.flip_h = false
+	animation.play(IDLE_ANIMATION)
 	animation.modulate.a = 1.0
 
 
@@ -44,13 +48,19 @@ func read_input(move_speed: float) -> void:
 	var direction: Vector2 = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 	velocity = direction * move_speed
 	if not direction.is_zero_approx():
-		animation.play(&"Walking")
+		animation.play(WALK_ANIMATION)
 		facing = direction.normalized()
 		# Pure up/down movement keeps the last left/right look.
 		if not is_zero_approx(direction.x):
 			animation.flip_h = direction.x < 0.0
 	else:
-		animation.stop()
+		animation.play(IDLE_ANIMATION)
+
+
+## Stops in place and idles, for when something else holds the player (a hub panel, the run's end).
+func stand_still() -> void:
+	velocity = Vector2.ZERO
+	animation.play(IDLE_ANIMATION)
 
 
 ## Move step: advances the position by the current velocity.

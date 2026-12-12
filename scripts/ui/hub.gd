@@ -65,7 +65,7 @@ func _physics_process(delta: float) -> void:
 func step(delta: float) -> void:
 	world.advance(delta)
 	if is_blocked():
-		player.velocity = Vector2.ZERO
+		player.stand_still()
 		world.focus = -1
 	else:
 		player.read_input(RunState.BASE_MOVE_SPEED)

@@ -16,22 +16,30 @@ extends Resource
 @export var offers_status: bool = false
 
 @export_group("Sprite")
-## An idle animation sheet of equal frames, left to right then top to bottom. Without one the
-## character is drawn as a circle in their characters.json color.
-@export var sprite_sheet: Texture2D
-@export var frame_size: Vector2i = Vector2i(256, 256)
-@export var frame_count: int = 1
-@export var frames_per_second: float = 6.0
+## A looping idle animation (data/hub/*_idle.tres), editable in the editor; frames may come from
+## several sheets. Without one the character is drawn as a circle in their characters.json color.
+@export var sprite_frames: SpriteFrames
+@export var animation: StringName = &"idle"
 ## Mirror the art (sheets face right), e.g. to face the middle of the hub.
 @export var flip_h: bool = false
 
 
-## The frame shown time seconds into the idle loop.
+## The frame shown time seconds into the loop, honoring the animation's speed and each frame's
+## relative duration.
 func frame_at(time: float) -> int:
-	return int(time * frames_per_second) % maxi(frame_count, 1)
+	var count: int = sprite_frames.get_frame_count(animation)
+	var total: float = 0.0
+	for i: int in count:
+		total += sprite_frames.get_frame_duration(animation, i)
+	if count == 0 or total <= 0.0:
+		return 0
+	var left: float = fmod(time * sprite_frames.get_animation_speed(animation), total)
+	for i: int in count:
+		left -= sprite_frames.get_frame_duration(animation, i)
+		if left < 0.0:
+			return i
+	return count - 1
 
 
-## Where frame sits in sprite_sheet.
-func frame_region(frame: int) -> Rect2:
-	var columns: int = maxi(sprite_sheet.get_width() / frame_size.x, 1)
-	return Rect2(Vector2(frame % columns, frame / columns) * Vector2(frame_size), Vector2(frame_size))
+func frame_texture(time: float) -> Texture2D:
+	return sprite_frames.get_frame_texture(animation, frame_at(time))

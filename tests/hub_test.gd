@@ -4,7 +4,7 @@ extends SceneTree
 ## instructor's Status Window choice at the end of a scene, locked
 ## gates, the gate panel, the status pop-up, movement stopping under panels and scenes, where the
 ## player stands on return from a gate, the hub menu (Esc), and entering a gate from its panel.
-## Also character idle animations: the frame clock and sheet regions.
+## Also character idle animations: the frame clock, frame durations and looping.
 ## Run: godot --headless --path . --script tests/hub_test.gd
 
 const HUB_SCENE: String = "res://scenes/hub.tscn"
@@ -14,9 +14,8 @@ const TEST_LAYOUT_PATH: String = "res://tests/data/test_hub_layout.tres"
 const TEST_GATE_ID: StringName = &"test_gate"
 const LOCKED_GATE_ID: StringName = &"test_gate_locked"
 const NPC_ID: StringName = &"instructor"
-## A real sheet: 768x512, frames in a 3-column grid.
-const SHEET_PATH: String = "res://assets/King.png"
-const SHEET_FRAMES: int = 5
+## Relative frame durations for the idle-animation check: frame 1 shows twice as long.
+const ANIM_DURATIONS: Array[float] = [1.0, 2.0, 1.0]
 ## A test scene with several lines.
 const LONG_SCENE_ID: StringName = &"test_outro"
 ## One second of simulation at the fixed step.
@@ -96,14 +95,14 @@ func _check_animation(t: TestUtils, hub: Hub) -> void:
 	t.check_near(hub.world.anim_time - before, MOVE_FRAMES * TestUtils.STEP, 0.001,
 		"stepping the hub advances character animations")
 	var npc := HubNpc.new()
-	npc.sprite_sheet = load(SHEET_PATH) as Texture2D
-	npc.frame_count = SHEET_FRAMES
-	var frame_time: float = 1.0 / npc.frames_per_second
-	t.check(npc.frame_at(0.0) == 0 and npc.frame_at(frame_time * 1.5) == 1, "frames advance with time")
-	t.check(npc.frame_at(frame_time * (SHEET_FRAMES + 0.5)) == 0, "the idle animation loops")
-	var size: Vector2 = Vector2(npc.frame_size)
-	t.check(npc.frame_region(2) == Rect2(Vector2(size.x * 2.0, 0.0), size)
-		and npc.frame_region(3) == Rect2(Vector2(0.0, size.y), size), "frames read left to right, then down")
+	npc.sprite_frames = SpriteFrames.new()
+	npc.animation = &"default"
+	var speed: float = npc.sprite_frames.get_animation_speed(npc.animation)
+	for d: float in ANIM_DURATIONS:
+		npc.sprite_frames.add_frame(npc.animation, PlaceholderTexture2D.new(), d)
+	t.check(npc.frame_at(0.0) == 0 and npc.frame_at(1.5 / speed) == 1, "frames advance with time")
+	t.check(npc.frame_at(2.5 / speed) == 1, "a frame with a longer duration stays up longer")
+	t.check(npc.frame_at(4.5 / speed) == 0, "the idle animation loops")
 
 
 ## Talking plays the character's scene (with a ! until seen); movement stops meanwhile. The
@@ -113,10 +112,12 @@ func _check_talk(t: TestUtils, hub: Hub) -> void:
 	t.check(HubWorld.has_unseen(npc), "a character with an unseen scene is marked")
 	t.check(hub.interact() and hub.dialogue.scene_id == npc.scenes[0], "interact plays the character's scene")
 	var before: Vector2 = hub.player.position
+	hub.player.animation.play(Player.WALK_ANIMATION)  # as if they were walking when the scene opened
 	TestUtils.hold([&"move_right"])
 	_steps(hub, MOVE_FRAMES)
 	TestUtils.release_all()
 	t.check(hub.player.position == before and hub.world.focus == -1, "the player cannot move during a scene")
+	t.check(hub.player.animation.animation == Player.IDLE_ANIMATION, "the hero idles during a scene")
 	t.check(not hub.interact(), "interact does nothing during a scene")
 	while hub.dialogue.is_playing():
 		hub.dialogue.advance()

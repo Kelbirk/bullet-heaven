@@ -2,8 +2,8 @@
 
 [ext_resource type="Script" path="res://scripts/resources/hub_layout.gd" id="1_layout"]
 [ext_resource type="Script" path="res://scripts/resources/hub_npc.gd" id="2_npc"]
-[ext_resource type="Texture2D" uid="uid://yopy80tqa61b" path="res://assets/King.png" id="3_king"]
-[ext_resource type="Texture2D" uid="uid://ca8i4kdutiuv0" path="res://assets/Instructor.png" id="4_instr"]
+[ext_resource type="SpriteFrames" path="res://data/hub/king_idle.tres" id="3_king"]
+[ext_resource type="SpriteFrames" path="res://data/hub/instructor_idle.tres" id="4_instr"]
 
 [sub_resource type="Resource" id="Resource_king"]
 script = ExtResource("2_npc")
@@ -11,8 +11,7 @@ character_id = &"king"
 position = Vector2(-420, -200)
 scenes = Array[StringName]([&"hub_king_01"])
 scene_flags = Array[StringName]([&""])
-sprite_sheet = ExtResource("3_king")
-frame_count = 5
+sprite_frames = ExtResource("3_king")
 
 [sub_resource type="Resource" id="Resource_instructor"]
 script = ExtResource("2_npc")
@@ -21,8 +20,7 @@ position = Vector2(420, -200)
 scenes = Array[StringName]([&"hub_instructor_01", &"hub_instructor_02"])
 scene_flags = Array[StringName]([&"", &"ch01_complete"])
 offers_status = true
-sprite_sheet = ExtResource("4_instr")
-frame_count = 7
+sprite_frames = ExtResource("4_instr")
 flip_h = true
 
 [resource]

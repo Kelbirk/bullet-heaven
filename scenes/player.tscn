@@ -4,12 +4,49 @@
 [ext_resource type="Script" uid="uid://dim8afeg2f88d" path="res://scripts/entities/health_bar.gd" id="2_hpbar"]
 [ext_resource type="Texture2D" uid="uid://3wmfdco0ogpw" path="res://assets/Attacking.png" id="3_tuyoq"]
 [ext_resource type="Texture2D" uid="uid://xrxcddfyw0ek" path="res://assets/Attacking 2.png" id="4_fjrip"]
+[ext_resource type="Texture2D" uid="uid://duap00rcu68yx" path="res://assets/Hero Idle.png" id="5_fjrip"]
 [ext_resource type="Texture2D" uid="uid://btwf022f3lb3b" path="res://assets/Walking 1.png" id="5_smehm"]
 [ext_resource type="Texture2D" uid="uid://dwootfmc4b2b5" path="res://assets/Walking 2.png" id="6_ur7pv"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_yc10j"]
 atlas = ExtResource("3_tuyoq")
 region = Rect2(0, 0, 256, 256)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_smehm"]
+atlas = ExtResource("5_fjrip")
+region = Rect2(0, 0, 256, 256)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ur7pv"]
+atlas = ExtResource("5_fjrip")
+region = Rect2(256, 0, 256, 256)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_y4r1p"]
+atlas = ExtResource("5_fjrip")
+region = Rect2(512, 0, 256, 256)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_d2wvv"]
+atlas = ExtResource("5_fjrip")
+region = Rect2(0, 256, 256, 256)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_3v2ag"]
+atlas = ExtResource("5_fjrip")
+region = Rect2(256, 256, 256, 256)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jej6c"]
+atlas = ExtResource("5_fjrip")
+region = Rect2(512, 256, 256, 256)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_f1ej7"]
+atlas = ExtResource("5_fjrip")
+region = Rect2(0, 512, 256, 256)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_oprun"]
+atlas = ExtResource("5_fjrip")
+region = Rect2(256, 512, 256, 256)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_a8ls1"]
+atlas = ExtResource("5_fjrip")
+region = Rect2(512, 512, 256, 256)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_jscy8"]
 atlas = ExtResource("5_smehm")
@@ -90,6 +127,38 @@ animations = [{
 }, {
 "frames": [{
 "duration": 1.0,
+"texture": SubResource("AtlasTexture_smehm")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ur7pv")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_y4r1p")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_d2wvv")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_3v2ag")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jej6c")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_f1ej7")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_oprun")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_a8ls1")
+}],
+"loop": 1,
+"name": &"Idle",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
 "texture": SubResource("AtlasTexture_jscy8")
 }, {
 "duration": 1.0,
@@ -150,5 +219,5 @@ script = ExtResource("2_hpbar")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1992866239]
 sprite_frames = SubResource("SpriteFrames_y4r1p")
-animation = &"Walking"
-autoplay = "Walking"
+animation = &"Idle"
+autoplay = "Idle"

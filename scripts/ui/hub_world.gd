@@ -2,7 +2,7 @@ class_name HubWorld
 extends Node2D
 ## The walkable hub's contents (docs/design.md, "The hub"), from a HubLayout: the floor, gate
 ## portals colored by rank and labeled with rank, name and Cleared or Locked, and characters (an
-## idle animation from their HubNpc sheet, else a colored circle) with their names and a ! while
+## idle animation from their HubNpc sprite_frames, else a colored circle) with their names and a ! while
 ## they have a scene not seen yet. Draws everything in one _draw(),
 ## plus an interact prompt under whatever is in reach (focus). Things are solid: push_out()
 ## keeps the player out of them. Rows in parallel arrays, like the run's managers.
@@ -179,20 +179,19 @@ func _draw_npc(i: int) -> void:
 ## The current idle frame, centered on the character like the player's sprite.
 func _draw_sprite(i: int) -> void:
 	var npc: HubNpc = npcs[i]
-	var size: Vector2 = Vector2(npc.frame_size)
+	var texture: Texture2D = npc.frame_texture(anim_time)
 	draw_set_transform(positions[i], 0.0, Vector2(-1.0 if npc.flip_h else 1.0, 1.0))
-	draw_texture_rect_region(npc.sprite_sheet, Rect2(-size * 0.5, size),
-		npc.frame_region(npc.frame_at(anim_time)))
+	draw_texture(texture, -texture.get_size() * 0.5)
 	draw_set_transform(Vector2.ZERO)
 
 
 func _has_sprite(i: int) -> bool:
-	return npcs[i] != null and npcs[i].sprite_sheet != null
+	return npcs[i] != null and npcs[i].sprite_frames != null
 
 
 ## How far labels sit above and below a row's center: half the frame for a sprite, else the radius.
 func _extent(i: int) -> float:
-	return npcs[i].frame_size.y * 0.5 if _has_sprite(i) else radii[i]
+	return npcs[i].frame_texture(0.0).get_height() * 0.5 if _has_sprite(i) else radii[i]
 
 
 ## Text centered on x, with its baseline at y.

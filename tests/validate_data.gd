@@ -223,7 +223,7 @@ func _check_hub_layout(t: TestUtils, path: String, gates: Dictionary[StringName,
 			"%s: %s has scenes and a flag (or empty) per scene" % [path, npc.character_id])
 		for scene_id: StringName in npc.scenes:
 			t.check(StoryManager.has_scene(scene_id), "%s: %s scene %s exists" % [path, npc.character_id, scene_id])
-		if npc.sprite_sheet != null:
+		if npc.sprite_frames != null:
 			_check_npc_sprite(t, path, npc)
 		spots.append(npc.position)
 		radii.append(HubWorld.NPC_RADIUS)
@@ -253,14 +253,16 @@ func _check_requires(t: TestUtils, gates: Dictionary[StringName, GateData]) -> v
 			next = gates[next].requires
 
 
-## A character's sheet holds frame_count whole frames at a positive frame rate.
+## A character's idle animation has frames, each with a texture and a positive duration, and plays
+## at a positive speed.
 func _check_npc_sprite(t: TestUtils, path: String, npc: HubNpc) -> void:
-	var sheet: Vector2i = Vector2i(npc.sprite_sheet.get_width(), npc.sprite_sheet.get_height())
-	var ok_size: bool = npc.frame_size.x > 0 and npc.frame_size.y > 0 \
-		and sheet.x % npc.frame_size.x == 0 and sheet.y % npc.frame_size.y == 0
-	t.check(ok_size, "%s: %s's sheet is a whole grid of frames" % [path, npc.character_id])
-	if ok_size:
-		var cells: int = (sheet.x / npc.frame_size.x) * (sheet.y / npc.frame_size.y)
-		t.check(npc.frame_count >= 1 and npc.frame_count <= cells,
-			"%s: %s's frame_count fits the sheet" % [path, npc.character_id])
-	t.check(npc.frames_per_second > 0.0, "%s: %s animates at a positive rate" % [path, npc.character_id])
+	var frames: SpriteFrames = npc.sprite_frames
+	var who: String = "%s: %s's idle animation" % [path, npc.character_id]
+	t.check(frames.has_animation(npc.animation), "%s exists" % who)
+	if not frames.has_animation(npc.animation):
+		return
+	t.check(frames.get_frame_count(npc.animation) > 0 and frames.get_animation_speed(npc.animation) > 0.0,
+		"%s has frames and a positive speed" % who)
+	for f: int in frames.get_frame_count(npc.animation):
+		t.check(frames.get_frame_texture(npc.animation, f) != null
+			and frames.get_frame_duration(npc.animation, f) > 0.0, "%s frame %d is drawable" % [who, f])
