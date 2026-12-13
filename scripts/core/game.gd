@@ -14,6 +14,11 @@ signal xp_changed(xp: float, needed: int, level: int)
 ## already says so.
 signal leveled_up(level: int)
 
+## Project setting: run-clock seconds per real second in play, a testing aid (1 is normal).
+## It speeds up the run timer and the wave schedule only, not movement or attacks; tests call
+## step() directly, which always runs at 1.
+const CLOCK_SCALE_SETTING: String = "game/debug/clock_scale"
+
 var run_state: RunState
 ## The gate this run plays (use_gate()); Restart replays it.
 var gate: GateData
@@ -70,7 +75,7 @@ func use_gate(next: GateData) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	step(delta)
+	step(delta, ProjectSettings.get_setting(CLOCK_SCALE_SETTING, 1.0))
 
 
 ## Starts a run from scratch: a fresh RunState with a copy of the permanent stats, no enemies,
@@ -96,20 +101,24 @@ func start_run() -> void:
 ## Advances the run by one fixed step. Systems are called here in order as they are added.
 ## Does nothing once the run has ended or while the upgrade or pause menu is open (tests call
 ## step() directly, so pausing the tree alone would not stop them).
-func step(delta: float) -> void:
+## clock_scale speeds up the run clock and the waves (see CLOCK_SCALE_SETTING).
+func step(delta: float, clock_scale: float = 1.0) -> void:
 	if run_state.ended or choosing_upgrade or paused_by_menu:
 		return
-	run_state.run_time += delta
+	var clock_delta: float = delta * clock_scale
+	run_state.run_time += clock_delta
 	run_state.frame += 1
 	# 1. Input
 	player.read_input(run_state.move_speed)
 	# 2. Spawn (the boss once the gate's duration is up; the waves go on by their own times)
 	if not run_state.boss_spawned and run_state.run_time >= gate.duration:
 		_spawn_boss()
-	spawner.update(delta, run_state.run_time, player.position, get_viewport_rect().size, enemies)
+	spawner.update(clock_delta, run_state.run_time, player.position, get_viewport_rect().size, enemies)
 	# 3. Move
 	player.move(delta)
 	enemies.step(delta, player.position, allies.positions, projectiles)
+	enemies.viewer_x = player.position.x
+	enemies.viewer_faces_left = player.faces_left()
 	allies.step(delta, player.position, enemies)
 	projectiles.step(delta)
 	camera.position = player.position

@@ -64,6 +64,11 @@ func stand_still() -> void:
 	animation.play(IDLE_ANIMATION)
 
 
+## True while the sprite looks left (its last left/right movement was to the left).
+func faces_left() -> bool:
+	return animation.flip_h
+
+
 ## Move step: advances the position by the current velocity.
 func move(delta: float) -> void:
 	position += velocity * delta

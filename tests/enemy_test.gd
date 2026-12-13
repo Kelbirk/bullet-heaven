@@ -1,7 +1,8 @@
 extends SceneTree
 ## M2 checks: ContentDB lookup, spawning outside the view, caps, closing in, separation,
 ## recycling onto the spawn ring, swap-remove and the spatial hash. Waves that ramp up their
-## spawn rate and cap over time. Sprite enemies: walk frames, phase offsets and facing.
+## spawn rate and cap over time. Sprite enemies: walk frames, phase offsets, facing and the
+## attack pose. Enemies unseen from behind hide on the side the hero turns away from.
 ## Run: godot --headless --path . --script tests/enemy_test.gd
 
 const TEST_DATA_DIR: String = "res://tests/data/"
@@ -27,6 +28,8 @@ const RAMP_FILL_FRAMES: int = 120
 const SPRITE_START: Vector2 = Vector2(500.0, 0.0)
 const TARGET_LEFT: Vector2 = Vector2(0.0, 0.0)
 const TARGET_ABOVE_OFFSET: Vector2 = Vector2(0.0, -300.0)
+## How far either side of the viewer the unseen-from-behind check places enemies.
+const SIDE_OFFSET: float = 100.0
 
 
 func _initialize() -> void:
@@ -47,6 +50,8 @@ func _initialize() -> void:
 	_check_ramp(t)
 	if data != null:
 		_check_sprites(t, data)
+	_check_attack_pose(t)
+	_check_unseen_from_behind(t)
 	t.finish(self)
 
 
@@ -207,4 +212,66 @@ func _check_sprites(t: TestUtils, plain: EnemyData) -> void:
 	t.check(enemies.facing_left[0] == 1, "a goal straight above keeps the facing")
 	enemies.remove(0)
 	t.check(enemies.facing_left.size() == enemies.count(), "remove shrinks the facing array")
+	enemies.free()
+
+
+## A type with an attack animation shows it through a wind-up and the attack, and walks again
+## after; a type without one keeps walking while it attacks.
+func _check_attack_pose(t: TestUtils) -> void:
+	var walk: Texture2D = PlaceholderTexture2D.new()
+	var pose: Texture2D = PlaceholderTexture2D.new()
+	var posed: EnemyData = EnemyData.new()
+	posed.id = &"posed"
+	posed.sprite_frames = SpriteFrames.new()
+	posed.sprite_frames.add_animation(posed.animation)
+	posed.sprite_frames.add_frame(posed.animation, walk)
+	posed.sprite_frames.add_animation(posed.attack_animation)
+	posed.sprite_frames.add_frame(posed.attack_animation, pose)
+	var unposed: EnemyData = EnemyData.new()
+	unposed.id = &"unposed"
+	unposed.sprite_frames = SpriteFrames.new()
+	unposed.sprite_frames.add_animation(unposed.animation)
+	unposed.sprite_frames.add_frame(unposed.animation, walk)
+	var enemies: EnemyManager = EnemyManager.new()
+	enemies.spawn(posed, SPRITE_START)
+	enemies.spawn(unposed, SPRITE_START)
+	t.check(enemies.frame_texture(0) == walk, "a walking enemy shows its walk")
+	for state: EnemyBehaviors.State in [EnemyBehaviors.State.WIND_UP, EnemyBehaviors.State.ATTACK]:
+		enemies.state[0] = state
+		enemies.state[1] = state
+		t.check(enemies.frame_texture(0) == pose, "state %d shows the attack pose" % state)
+		t.check(enemies.frame_texture(1) == walk, "state %d without an attack pose walks" % state)
+	enemies.state[0] = EnemyBehaviors.State.WALK
+	t.check(enemies.frame_texture(0) == walk, "the walk comes back after the attack")
+	enemies.free()
+
+
+## An unseen_from_behind enemy hides only while it is on the side the viewer faces away from;
+## other types always show.
+func _check_unseen_from_behind(t: TestUtils) -> void:
+	var sneak: EnemyData = EnemyData.new()
+	sneak.id = &"sneak"
+	sneak.unseen_from_behind = true
+	var plain: EnemyData = EnemyData.new()
+	plain.id = &"plain"
+	var enemies: EnemyManager = EnemyManager.new()
+	enemies.viewer_x = SPRITE_START.x
+	var right: Vector2 = SPRITE_START + Vector2.RIGHT * SIDE_OFFSET
+	var left: Vector2 = SPRITE_START + Vector2.LEFT * SIDE_OFFSET
+	var sneak_right: int = enemies.spawn(sneak, right)
+	var sneak_left: int = enemies.spawn(sneak, left)
+	var plain_right: int = enemies.spawn(plain, right)
+	var plain_left: int = enemies.spawn(plain, left)
+	enemies.viewer_faces_left = false
+	t.check(not enemies.is_hidden(sneak_right), "facing right shows a sneak to the right")
+	t.check(enemies.is_hidden(sneak_left), "facing right hides a sneak to the left")
+	enemies.viewer_faces_left = true
+	t.check(enemies.is_hidden(sneak_right), "facing left hides a sneak to the right")
+	t.check(not enemies.is_hidden(sneak_left), "facing left shows a sneak to the left")
+	for row: int in [plain_right, plain_left]:
+		for faces_left: bool in [false, true]:
+			enemies.viewer_faces_left = faces_left
+			t.check(not enemies.is_hidden(row), "a plain enemy always shows")
+	enemies.positions[sneak_right].x = enemies.viewer_x
+	t.check(not enemies.is_hidden(sneak_right), "a sneak level with the viewer shows")
 	enemies.free()

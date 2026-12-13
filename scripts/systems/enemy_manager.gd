@@ -10,7 +10,9 @@ extends Node2D
 ## Behaviors (enemy_behaviors.gd) keep their attack state in rows here; a TANK is never pushed
 ## by separation, and an enemy winding up an attack flashes and shows its aim line.
 ## Types with sprite_frames draw that walk loop facing their goal, each enemy at its own point in
-## the loop so crowds do not march in step, sorted top to bottom so lower sprites overlap.
+## the loop so crowds do not march in step, sorted top to bottom so lower sprites overlap; a type
+## with an attack animation shows it during a wind-up and the attack after it. A type that is
+## unseen_from_behind is not drawn while it is behind the viewer (the hero).
 
 ## Fraction of an overlap resolved per second; light, so crowds stay soft-edged.
 const SEPARATION_RATE: float = 30.0
@@ -46,6 +48,9 @@ var attack_wait: PackedFloat32Array = []
 var aim: PackedVector2Array = []
 ## 1 when the row's sprite is mirrored to face left.
 var facing_left: PackedByteArray = []
+## The hero's x and facing, set by game.gd each step (see is_hidden()).
+var viewer_x: float = 0.0
+var viewer_faces_left: bool = false
 ## Seconds of walk animation so far; step() moves it on.
 var anim_time: float = 0.0
 ## Where each enemy removed by the last remove_dead() died, and the xp_value it drops.
@@ -61,8 +66,6 @@ var _max_radius: float = 0.0
 var _hash: SpatialHash = SpatialHash.new()
 var _hash_stale: bool = false
 var _next_uid: int = 0
-## Per def: SpriteLoop.frame_ends() of its walk loop, empty without one.
-var _frame_ends: Array[PackedFloat32Array] = []
 
 
 func count() -> int:
@@ -273,19 +276,21 @@ func _def_index(data: EnemyData) -> int:
 		return _def_lookup[data.id]
 	defs.append(data)
 	_def_lookup[data.id] = defs.size() - 1
-	_frame_ends.append(SpriteLoop.frame_ends(data.sprite_frames, data.animation))
 	_max_radius = maxf(_max_radius, data.radius)
 	return defs.size() - 1
 
 
-## The walk frame row index shows now, or null if its type has no sprite.
+## The sprite frame row index shows now (its attack pose during a wind-up or attack, if its type
+## has one), or null if its type has no sprite.
 func frame_texture(index: int) -> Texture2D:
-	var ends: PackedFloat32Array = _frame_ends[type_index[index]]
-	if ends.is_empty():
-		return null
-	var data: EnemyData = data_at(index)
-	var frame: int = SpriteLoop.frame_at(ends, anim_time + uids[index] * ANIM_PHASE_STEP)
-	return data.sprite_frames.get_frame_texture(data.animation, frame)
+	return data_at(index).frame_texture(anim_time + uids[index] * ANIM_PHASE_STEP,
+		state[index] != EnemyBehaviors.State.WALK)
+
+
+## True if row index is unseen_from_behind and behind the viewer, so it is not drawn.
+func is_hidden(index: int) -> bool:
+	var ahead: float = (positions[index].x - viewer_x) * (-1.0 if viewer_faces_left else 1.0)
+	return data_at(index).unseen_from_behind and ahead < 0.0
 
 
 func _draw() -> void:
@@ -293,6 +298,8 @@ func _draw() -> void:
 	order.assign(range(count()))
 	order.sort_custom(func(a: int, b: int) -> bool: return positions[a].y < positions[b].y)
 	for i: int in order:
+		if is_hidden(i):
+			continue
 		var data: EnemyData = data_at(i)
 		var flashing: bool = false
 		if state[i] == EnemyBehaviors.State.WIND_UP:

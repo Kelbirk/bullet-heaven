@@ -34,6 +34,9 @@ enum Behavior { CHASE, CHARGER, RANGED, TANK }
 @export var real_color: Color = Color.GRAY
 ## True for scripted-loss champions.
 @export var unkillable: bool = false
+## Drawn only on the side the hero faces: hidden while behind the hero (it still moves, hits and
+## can be hit).
+@export var unseen_from_behind: bool = false
 
 @export_group("Sprite")
 ## A looping walk animation (data/enemies/sprites/*.tres), drawn centered on the enemy at
@@ -41,3 +44,24 @@ enum Behavior { CHASE, CHARGER, RANGED, TANK }
 ## drawn as a circle of radius in color.
 @export var sprite_frames: SpriteFrames
 @export var animation: StringName = &"walk"
+## Shown instead of the walk during a wind-up and the attack after it, if sprite_frames has it.
+@export var attack_animation: StringName = &"attack"
+
+## SpriteLoop.frame_ends() of the walk and attack loops, worked out on first use.
+var _walk_ends: PackedFloat32Array = []
+var _attack_ends: PackedFloat32Array = []
+var _ends_ready: bool = false
+
+
+## The sprite frame shown time seconds into its loop: the attack loop while attacking (when there
+## is one), else the walk. Null without sprite_frames or a playable walk.
+func frame_texture(time: float, attacking: bool) -> Texture2D:
+	if not _ends_ready:
+		_walk_ends = SpriteLoop.frame_ends(sprite_frames, animation)
+		_attack_ends = SpriteLoop.frame_ends(sprite_frames, attack_animation)
+		_ends_ready = true
+	if _walk_ends.is_empty():
+		return null
+	if attacking and not _attack_ends.is_empty():
+		return sprite_frames.get_frame_texture(attack_animation, SpriteLoop.frame_at(_attack_ends, time))
+	return sprite_frames.get_frame_texture(animation, SpriteLoop.frame_at(_walk_ends, time))

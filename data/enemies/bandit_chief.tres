@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="EnemyData" format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/enemy_data.gd" id="1_chief"]
+[ext_resource type="SpriteFrames" path="res://data/enemies/sprites/bandit_chief_walk.tres" id="2_sprite"]
 
 [resource]
 script = ExtResource("1_chief")
@@ -19,3 +20,5 @@ radius = 24.0
 xp_value = 50
 color = Color(0.6, 0.12, 0.1, 1)
 real_color = Color(0.4, 0.4, 0.38, 1)
+sprite_frames = ExtResource("2_sprite")
+attack_animation = &"charge"

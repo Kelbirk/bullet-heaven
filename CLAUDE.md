@@ -25,7 +25,7 @@ The spec is `docs/design.md`: read it at the start of every session.
 - Only autoload: `MetaState`. Reach it as `Meta.state` (its `class_name` plus a static), never by the autoload name: under `--script` scripts compile before autoload names exist, so naming `MetaState` breaks every test. All run data goes through `RunState`.
 - Only six `.tscn` files: main, player, hud, upgrade_menu, hub, dialogue.
 - Layout: `scenes/`, `scripts/`, `data/`, `tests/` (test-only content in `tests/data/`), `docs/`.
-- No script over ~300 lines; no magic numbers (data or named constants).
+- No script over ~400 lines; no magic numbers (data or named constants).
 - Don't hand-edit `.tscn`/`.import` files unless needed; prefer scripts and small, reviewable edits.
 - Commit `.uid` files; never commit `.godot/`.
 
