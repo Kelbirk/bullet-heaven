@@ -94,10 +94,13 @@ func _check_enemy(t: TestUtils, e: EnemyData, path: String,
 	t.check(e.speed > 0.0, "%s: speed > 0" % path)
 	t.check(e.radius > 0.0, "%s: radius > 0" % path)
 	t.check(e.attack_cooldown > 0.0, "%s: attack_cooldown > 0" % path)
+	t.check(e.fade_time >= 0.0, "%s: fade_time >= 0" % path)
 	if e.sprite_frames != null:
 		_check_sprite(t, "%s: the walk animation" % path, e.sprite_frames, e.animation)
 		if e.sprite_frames.has_animation(e.attack_animation):
 			_check_sprite(t, "%s: the attack animation" % path, e.sprite_frames, e.attack_animation)
+	if e.raised_frames != null:
+		_check_sprite(t, "%s: the raised animation" % path, e.raised_frames, e.raised_animation)
 	if e.behavior in [EnemyData.Behavior.CHARGER, EnemyData.Behavior.RANGED]:
 		t.check(e.attack_range > 0.0, "%s: an attacking behavior has attack_range > 0" % path)
 		t.check(e.attack_speed > 0.0, "%s: an attacking behavior has attack_speed > 0" % path)

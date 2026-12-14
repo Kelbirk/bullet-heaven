@@ -6,6 +6,8 @@ extends Node2D
 ## An ally keeps its enemy type's HP, speed and size, tinted toward the skill's color, hits for
 ## the skill's damage, chases the nearest enemy (or follows the player when there is none) and
 ## fades after the skill's lifetime. Enemies hit allies on contact; a dead ally drops nothing.
+## A type with raised_frames (the bandits' zombies) is drawn as that loop instead, like an enemy's
+## walk: facing its goal, each ally at its own point in the loop, sorted top to bottom.
 
 ## Seconds a corpse can still be raised, and the most kept (the oldest goes first).
 const CORPSE_LIFETIME: float = 4.0
@@ -41,6 +43,14 @@ var attack_wait: PackedFloat32Array = []
 var invuln_left: PackedFloat32Array = []
 var colors: PackedColorArray = []
 var ring_colors: PackedColorArray = []
+## 1 when the row's sprite is mirrored to face left.
+var facing_left: PackedByteArray = []
+## Seconds the row's raised loop is offset by, so allies do not shamble in step.
+var anim_phase: PackedFloat32Array = []
+## Seconds of raised animation so far; step() moves it on.
+var anim_time: float = 0.0
+## Allies raised so far, which spaces out their anim_phase.
+var _raised: int = 0
 
 var corpse_types: Array[EnemyData] = []
 var corpse_positions: PackedVector2Array = []
@@ -66,6 +76,8 @@ func clear() -> void:
 	invuln_left.clear()
 	colors.clear()
 	ring_colors.clear()
+	facing_left.clear()
+	anim_phase.clear()
 	corpse_types.clear()
 	corpse_positions.clear()
 	corpse_left.clear()
@@ -103,6 +115,9 @@ func raise(data: WeaponData, origin: Vector2) -> bool:
 		invuln_left.append(0.0)
 		colors.append(type.color.lerp(data.color, TINT_WEIGHT))
 		ring_colors.append(data.color)
+		facing_left.append(0)
+		anim_phase.append(_raised * EnemyManager.ANIM_PHASE_STEP)
+		_raised += 1
 		_remove_corpse(c)
 		return true
 	return false
@@ -111,6 +126,7 @@ func raise(data: WeaponData, origin: Vector2) -> bool:
 ## Move step: allies walk toward the nearest living enemy, stopping in contact, or back toward
 ## the player when no enemy is alive; their timers and the corpses' run down.
 func step(delta: float, player_pos: Vector2, enemies: EnemyManager) -> void:
+	anim_time += delta
 	for i: int in count():
 		life_left[i] -= delta
 		attack_wait[i] = maxf(0.0, attack_wait[i] - delta)
@@ -119,9 +135,11 @@ func step(delta: float, player_pos: Vector2, enemies: EnemyManager) -> void:
 		var target: int = enemies.nearest(positions[i], INF)
 		if target < 0:
 			var home: Vector2 = player_pos + (positions[i] - player_pos).limit_length(FOLLOW_DISTANCE)
+			_face(i, home)
 			positions[i] = positions[i].move_toward(home, speed)
 			continue
 		var goal: Vector2 = enemies.positions[target]
+		_face(i, goal)
 		var hold: float = (types[i].radius + enemies.data_at(target).radius) * HOLD_FRACTION
 		var offset: Vector2 = positions[i] - goal
 		if offset.length() > hold:
@@ -185,6 +203,8 @@ func remove(index: int) -> void:
 	invuln_left[index] = invuln_left[last]
 	colors[index] = colors[last]
 	ring_colors[index] = ring_colors[last]
+	facing_left[index] = facing_left[last]
+	anim_phase[index] = anim_phase[last]
 	types.resize(last)
 	positions.resize(last)
 	hp.resize(last)
@@ -194,6 +214,20 @@ func remove(index: int) -> void:
 	invuln_left.resize(last)
 	colors.resize(last)
 	ring_colors.resize(last)
+	facing_left.resize(last)
+	anim_phase.resize(last)
+
+
+## The raised loop's current frame for ally i, or null if its type has none (drawn as a circle).
+func frame_texture(i: int) -> Texture2D:
+	return types[i].raised_texture(anim_time + anim_phase[i])
+
+
+## Turns ally i toward goal, keeping its facing while goal is nearly straight above or below.
+func _face(i: int, goal: Vector2) -> void:
+	var dx: float = goal.x - positions[i].x
+	if absf(dx) > EnemyManager.FACING_DEADZONE:
+		facing_left[i] = 1 if dx < 0.0 else 0
 
 
 ## Row of the nearest living enemy touching ally i, or -1.
@@ -224,8 +258,18 @@ func _draw() -> void:
 		var faint: Color = corpse_types[c].color
 		faint.a *= CORPSE_ALPHA
 		draw_circle(corpse_positions[c], corpse_types[c].radius * CORPSE_SCALE, faint)
-	for i: int in count():
+	var order: Array[int] = []
+	order.assign(range(count()))
+	order.sort_custom(func(a: int, b: int) -> bool: return positions[a].y < positions[b].y)
+	for i: int in order:
 		var fade: float = clampf(life_left[i] / FADE_TIME, 0.0, 1.0)
+		var texture: Texture2D = frame_texture(i)
+		if texture != null:
+			draw_set_transform(positions[i], 0.0,
+				Vector2(-1.0 if facing_left[i] else 1.0, 1.0) * SpriteLoop.ART_SCALE)
+			draw_texture(texture, -texture.get_size() * 0.5, Color(Color.WHITE, fade))
+			draw_set_transform(Vector2.ZERO)
+			continue
 		var body: Color = colors[i]
 		body.a *= fade
 		var ring: Color = ring_colors[i]

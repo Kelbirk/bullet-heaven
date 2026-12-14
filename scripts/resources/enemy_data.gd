@@ -37,6 +37,8 @@ enum Behavior { CHASE, CHARGER, RANGED, TANK }
 ## Drawn only on the side the hero faces: hidden while behind the hero (it still moves, hits and
 ## can be hit).
 @export var unseen_from_behind: bool = false
+## Seconds an unseen_from_behind enemy takes to fade fully out or in.
+@export var fade_time: float = 1.0
 
 @export_group("Sprite")
 ## A looping walk animation (data/enemies/sprites/*.tres), drawn centered on the enemy at
@@ -46,22 +48,41 @@ enum Behavior { CHASE, CHARGER, RANGED, TANK }
 @export var animation: StringName = &"walk"
 ## Shown instead of the walk during a wind-up and the attack after it, if sprite_frames has it.
 @export var attack_animation: StringName = &"attack"
+## The loop this type walks with once raised as an ally (data/enemies/sprites/*_zombie_walk.tres),
+## drawn like the walk. Without one the ally is a circle tinted toward the skill's color.
+@export var raised_frames: SpriteFrames
+@export var raised_animation: StringName = &"walk"
 
-## SpriteLoop.frame_ends() of the walk and attack loops, worked out on first use.
+## SpriteLoop.frame_ends() of the walk, attack and raised loops, worked out on first use.
 var _walk_ends: PackedFloat32Array = []
 var _attack_ends: PackedFloat32Array = []
+var _raised_ends: PackedFloat32Array = []
 var _ends_ready: bool = false
 
 
 ## The sprite frame shown time seconds into its loop: the attack loop while attacking (when there
 ## is one), else the walk. Null without sprite_frames or a playable walk.
 func frame_texture(time: float, attacking: bool) -> Texture2D:
-	if not _ends_ready:
-		_walk_ends = SpriteLoop.frame_ends(sprite_frames, animation)
-		_attack_ends = SpriteLoop.frame_ends(sprite_frames, attack_animation)
-		_ends_ready = true
+	_ready_ends()
 	if _walk_ends.is_empty():
 		return null
 	if attacking and not _attack_ends.is_empty():
 		return sprite_frames.get_frame_texture(attack_animation, SpriteLoop.frame_at(_attack_ends, time))
 	return sprite_frames.get_frame_texture(animation, SpriteLoop.frame_at(_walk_ends, time))
+
+
+## The raised loop's frame time seconds in, or null without raised_frames or a playable loop.
+func raised_texture(time: float) -> Texture2D:
+	_ready_ends()
+	if _raised_ends.is_empty():
+		return null
+	return raised_frames.get_frame_texture(raised_animation, SpriteLoop.frame_at(_raised_ends, time))
+
+
+func _ready_ends() -> void:
+	if _ends_ready:
+		return
+	_walk_ends = SpriteLoop.frame_ends(sprite_frames, animation)
+	_attack_ends = SpriteLoop.frame_ends(sprite_frames, attack_animation)
+	_raised_ends = SpriteLoop.frame_ends(raised_frames, raised_animation)
+	_ends_ready = true

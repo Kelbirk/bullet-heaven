@@ -116,9 +116,9 @@ func step(delta: float, clock_scale: float = 1.0) -> void:
 	spawner.update(clock_delta, run_state.run_time, player.position, get_viewport_rect().size, enemies)
 	# 3. Move
 	player.move(delta)
-	enemies.step(delta, player.position, allies.positions, projectiles)
 	enemies.viewer_x = player.position.x
 	enemies.viewer_faces_left = player.faces_left()
+	enemies.step(delta, player.position, allies.positions, projectiles)
 	allies.step(delta, player.position, enemies)
 	projectiles.step(delta)
 	camera.position = player.position

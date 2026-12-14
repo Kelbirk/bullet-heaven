@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/resources/enemy_data.gd" id="1_brute"]
 [ext_resource type="SpriteFrames" path="res://data/enemies/sprites/bandit_brute_walk.tres" id="2_sprite"]
+[ext_resource type="SpriteFrames" path="res://data/enemies/sprites/bandit_brute_zombie_walk.tres" id="3_raised"]
 
 [resource]
 script = ExtResource("1_brute")
@@ -22,3 +23,4 @@ color = Color(0.55, 0.2, 0.3, 1)
 real_color = Color(0.45, 0.45, 0.42, 1)
 sprite_frames = ExtResource("2_sprite")
 attack_animation = &"charge"
+raised_frames = ExtResource("3_raised")

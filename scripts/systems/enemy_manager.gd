@@ -12,7 +12,8 @@ extends Node2D
 ## Types with sprite_frames draw that walk loop facing their goal, each enemy at its own point in
 ## the loop so crowds do not march in step, sorted top to bottom so lower sprites overlap; a type
 ## with an attack animation shows it during a wind-up and the attack after it. A type that is
-## unseen_from_behind is not drawn while it is behind the viewer (the hero).
+## unseen_from_behind fades out over its fade_time while it is behind the viewer (the hero), and
+## back in once it is ahead again.
 
 ## Fraction of an overlap resolved per second; light, so crowds stay soft-edged.
 const SEPARATION_RATE: float = 30.0
@@ -48,7 +49,9 @@ var attack_wait: PackedFloat32Array = []
 var aim: PackedVector2Array = []
 ## 1 when the row's sprite is mirrored to face left.
 var facing_left: PackedByteArray = []
-## The hero's x and facing, set by game.gd each step (see is_hidden()).
+## Opacity per row, 0 to 1: below 1 only for an unseen_from_behind type fading (see is_hidden()).
+var visibility: PackedFloat32Array = []
+## The hero's x and facing, set by game.gd before each step (see is_hidden()).
 var viewer_x: float = 0.0
 var viewer_faces_left: bool = false
 ## Seconds of walk animation so far; step() moves it on.
@@ -93,6 +96,9 @@ func spawn(data: EnemyData, pos: Vector2) -> int:
 	attack_wait.append(data.attack_cooldown)
 	aim.append(Vector2.RIGHT)
 	facing_left.append(0)
+	visibility.append(1.0)
+	if is_hidden(count() - 1):
+		visibility[count() - 1] = 0.0
 	_hash_stale = true
 	_alive_by_id[data.id] = count_of(data.id) + 1
 	return count() - 1
@@ -112,6 +118,7 @@ func remove(index: int) -> void:
 	attack_wait[index] = attack_wait[last]
 	aim[index] = aim[last]
 	facing_left[index] = facing_left[last]
+	visibility[index] = visibility[last]
 	type_index.resize(last)
 	positions.resize(last)
 	hp.resize(last)
@@ -121,6 +128,7 @@ func remove(index: int) -> void:
 	attack_wait.resize(last)
 	aim.resize(last)
 	facing_left.resize(last)
+	visibility.resize(last)
 	_hash_stale = true
 
 
@@ -134,6 +142,7 @@ func clear() -> void:
 	attack_wait.clear()
 	aim.clear()
 	facing_left.clear()
+	visibility.clear()
 	death_positions.clear()
 	death_xp.clear()
 	death_uids.clear()
@@ -161,6 +170,7 @@ func step(delta: float, target: Vector2, decoys: PackedVector2Array = [],
 		var dx: float = goal.x - positions[i].x
 		if absf(dx) > FACING_DEADZONE:
 			facing_left[i] = 1 if dx < 0.0 else 0
+		_fade(i, delta)
 	_rebuild_hash()
 	_separate(delta)
 	_rebuild_hash()
@@ -287,10 +297,22 @@ func frame_texture(index: int) -> Texture2D:
 		state[index] != EnemyBehaviors.State.WALK)
 
 
-## True if row index is unseen_from_behind and behind the viewer, so it is not drawn.
+## True if row index is unseen_from_behind and behind the viewer, so it fades out.
 func is_hidden(index: int) -> bool:
 	var ahead: float = (positions[index].x - viewer_x) * (-1.0 if viewer_faces_left else 1.0)
 	return data_at(index).unseen_from_behind and ahead < 0.0
+
+
+
+## Moves an unseen_from_behind row's visibility toward 0 while hidden, else toward 1, at a rate
+## that crosses the whole range in its fade_time.
+func _fade(index: int, delta: float) -> void:
+	var data: EnemyData = data_at(index)
+	if not data.unseen_from_behind:
+		return
+	var goal: float = 0.0 if is_hidden(index) else 1.0
+	var rate: float = INF if data.fade_time <= 0.0 else delta / data.fade_time
+	visibility[index] = move_toward(visibility[index], goal, rate)
 
 
 func _draw() -> void:
@@ -298,20 +320,22 @@ func _draw() -> void:
 	order.assign(range(count()))
 	order.sort_custom(func(a: int, b: int) -> bool: return positions[a].y < positions[b].y)
 	for i: int in order:
-		if is_hidden(i):
+		var alpha: float = visibility[i]
+		if alpha <= 0.0:
 			continue
 		var data: EnemyData = data_at(i)
 		var flashing: bool = false
 		if state[i] == EnemyBehaviors.State.WIND_UP:
 			var end: Vector2 = positions[i] + aim[i] * EnemyBehaviors.telegraph_length(data)
-			draw_line(positions[i], end, LINE_COLOR, LINE_WIDTH)
+			draw_line(positions[i], end, Color(LINE_COLOR, LINE_COLOR.a * alpha), LINE_WIDTH)
 			flashing = posmod(floori(state_left[i] / FLASH_PERIOD), 2) == 0
 		var texture: Texture2D = frame_texture(i)
 		if texture == null:
-			draw_circle(positions[i], data.radius, FLASH_COLOR if flashing else data.color)
+			draw_circle(positions[i], data.radius,
+				Color(FLASH_COLOR if flashing else data.color, alpha))
 			continue
 		draw_set_transform(positions[i], 0.0,
 			Vector2(-1.0 if facing_left[i] else 1.0, 1.0) * SpriteLoop.ART_SCALE)
 		draw_texture(texture, -texture.get_size() * 0.5,
-			SPRITE_FLASH_MODULATE if flashing else Color.WHITE)
+			Color(SPRITE_FLASH_MODULATE if flashing else Color.WHITE, alpha))
 	draw_set_transform(Vector2.ZERO)

@@ -30,6 +30,8 @@ const TARGET_LEFT: Vector2 = Vector2(0.0, 0.0)
 const TARGET_ABOVE_OFFSET: Vector2 = Vector2(0.0, -300.0)
 ## How far either side of the viewer the unseen-from-behind check places enemies.
 const SIDE_OFFSET: float = 100.0
+## Fade time given to the sneak in the fade check, in seconds.
+const FADE_TIME: float = 1.0
 
 
 func _initialize() -> void:
@@ -274,4 +276,31 @@ func _check_unseen_from_behind(t: TestUtils) -> void:
 			t.check(not enemies.is_hidden(row), "a plain enemy always shows")
 	enemies.positions[sneak_right].x = enemies.viewer_x
 	t.check(not enemies.is_hidden(sneak_right), "a sneak level with the viewer shows")
+	enemies.free()
+	_check_fade(t, sneak)
+
+
+## A sneak behind the viewer fades out over fade_time, then back in at the same rate, from
+## wherever it had reached; one spawned behind starts unseen.
+func _check_fade(t: TestUtils, sneak: EnemyData) -> void:
+	sneak.speed = 0.0
+	sneak.fade_time = FADE_TIME
+	var enemies: EnemyManager = EnemyManager.new()
+	enemies.viewer_x = SPRITE_START.x
+	var target: Vector2 = SPRITE_START + Vector2.RIGHT * SIDE_OFFSET
+	var row: int = enemies.spawn(sneak, target)
+	t.check(is_equal_approx(enemies.visibility[row], 1.0), "a sneak spawned ahead starts seen")
+	enemies.viewer_faces_left = true
+	enemies.step(FADE_TIME * 0.5, target)
+	t.check(is_equal_approx(enemies.visibility[row], 0.5), "half the fade time fades half out")
+	enemies.viewer_faces_left = false
+	enemies.step(FADE_TIME * 0.25, target)
+	t.check(is_equal_approx(enemies.visibility[row], 0.75), "turning back fades in from there")
+	enemies.viewer_faces_left = true
+	enemies.step(FADE_TIME, target)
+	t.check(is_zero_approx(enemies.visibility[row]), "a full fade time leaves it unseen")
+	enemies.step(FADE_TIME, target)
+	t.check(is_zero_approx(enemies.visibility[row]), "it stays unseen while behind")
+	var behind: int = enemies.spawn(sneak, target)
+	t.check(is_zero_approx(enemies.visibility[behind]), "a sneak spawned behind starts unseen")
 	enemies.free()

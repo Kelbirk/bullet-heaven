@@ -5,12 +5,16 @@ extends SceneTree
 ## lifetime; allies chase enemies, follow the player when none are left, trade hits on contact
 ## at their intervals and die at 0 HP; enemies go for a nearer ally; the skill starts unlocked;
 ## in a run, ally kills count and drop XP, dead allies drop nothing, and a restart clears them.
+## A type with raised_frames rises walking that loop, facing its goal, each ally at its own point
+## in the loop; one without stays a circle.
 ## Also times a step with 150 enemies and a full set of allies.
 ## Run: godot --headless --path . --script tests/necro_test.gd
 
 const TEST_DATA_DIR: String = "res://tests/data/"
 const TEST_ENEMY_ID: StringName = &"test_enemy"
 const RAISE_ID: StringName = &"raise_dead"
+## A raised loop for the look check (the bandits' zombie).
+const ZOMBIE_FRAMES_PATH: String = "res://data/enemies/sprites/bandit_zombie_walk.tres"
 const TOUGH_HP: float = 1000.0
 const WEAK_CONTACT: float = 1.0
 const DEADLY_CONTACT: float = 1000.0
@@ -63,6 +67,7 @@ func _initialize() -> void:
 		_check_lifetime(t, data, enemy)
 		_check_fight(t, data, enemy)
 		_check_moves(t, data, enemy)
+		_check_look(t, data, enemy)
 		_check_aggro(t, enemy)
 		_check_unlock(t)
 		var game: Game = t.load_game(self)
@@ -201,6 +206,7 @@ func _check_moves(t: TestUtils, data: WeaponData, enemy: EnemyData) -> void:
 	enemies.spawn(enemy, ENEMY_AWAY)
 	allies.step(WALK_TIME, Vector2.ZERO, enemies)
 	t.check_near(allies.positions[0].x, enemy.speed * WALK_TIME, TOLERANCE, "an ally walks toward the nearest enemy")
+	t.check(allies.facing_left[0] == 0, "an ally faces the enemy it walks to")
 	allies.step(ARRIVE_TIME, Vector2.ZERO, enemies)
 	var hold: float = 2.0 * enemy.radius * AllyManager.HOLD_FRACTION
 	t.check_near(allies.positions[0].distance_to(ENEMY_AWAY), hold, TOLERANCE, "an ally stops in contact")
@@ -209,7 +215,24 @@ func _check_moves(t: TestUtils, data: WeaponData, enemy: EnemyData) -> void:
 	allies.step(ARRIVE_TIME, Vector2.ZERO, enemies)
 	t.check_near(allies.positions[0].length(), AllyManager.FOLLOW_DISTANCE, TOLERANCE,
 		"with no enemy left an ally walks back to the player")
+	t.check(allies.facing_left[0] == 1, "an ally walking back to the player faces it")
 	enemies.free()
+	allies.free()
+
+
+func _check_look(t: TestUtils, data: WeaponData, enemy: EnemyData) -> void:
+	var allies: AllyManager = _one_ally(data, enemy, Vector2.ZERO)
+	t.check(allies.frame_texture(0) == null, "a type without raised_frames rises as a circle")
+	allies.free()
+	var zombie: EnemyData = enemy.duplicate() as EnemyData
+	zombie.raised_frames = load(ZOMBIE_FRAMES_PATH) as SpriteFrames
+	allies = _one_ally(data, zombie, Vector2.ZERO)
+	_corpses(allies, zombie, [NEAR])
+	allies.raise(data, Vector2.ZERO)
+	t.check(allies.count() == 2, "two zombies rise")
+	t.check(allies.frame_texture(0) == zombie.raised_frames.get_frame_texture(zombie.raised_animation, 0),
+		"a type with raised_frames rises walking that loop")
+	t.check(allies.anim_phase[0] != allies.anim_phase[1], "each ally starts at its own point in the loop")
 	allies.free()
 
 

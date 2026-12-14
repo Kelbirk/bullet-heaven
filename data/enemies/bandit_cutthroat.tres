@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/resources/enemy_data.gd" id="1_cutthroat"]
 [ext_resource type="SpriteFrames" path="res://data/enemies/sprites/bandit_cutthroat_walk.tres" id="2_sprite"]
+[ext_resource type="SpriteFrames" path="res://data/enemies/sprites/bandit_zombie_walk.tres" id="3_raised"]
 
 [resource]
 script = ExtResource("1_cutthroat")
@@ -17,3 +18,4 @@ color = Color(0.95, 0.55, 0.2, 1)
 real_color = Color(0.6, 0.58, 0.52, 1)
 unseen_from_behind = true
 sprite_frames = ExtResource("2_sprite")
+raised_frames = ExtResource("3_raised")
