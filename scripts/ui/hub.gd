@@ -2,8 +2,9 @@ class_name Hub
 extends Node2D
 ## Between runs (docs/design.md, "The hub" and "Scene flow"): a walkable area laid out by a
 ## HubLayout, with gates to walk up to and characters to talk to. The player moves as in a run
-## (same player scene, camera follow and grid) but stays inside the layout's bounds and cannot
-## walk through gates or characters. Interact (E, gamepad A) on a gate opens the gate panel (a
+## (same player scene, camera follow and grid) but stays inside the layout's bounds and floors
+## and cannot walk through walls, gates or characters. A layout with a tiled map draws it as the floor,
+## without the grid's lines. Interact (E, gamepad A) on a gate opens the gate panel (a
 ## locked gate posts gate_locked instead); on a character it plays their scene, and one that
 ## offers_status (the instructor) offers the status window at the scene's end. The status
 ## action (Tab, gamepad Back) opens the status window as a centered pop-up. The pause action
@@ -44,6 +45,7 @@ func _ready() -> void:
 	if layout == null:
 		layout = load(LAYOUT_PATH) as HubLayout
 	world.setup(layout)
+	grid.show_lines = not layout.has_map()
 	player.health_bar.hide()
 	player.reset()
 	player.position = spawn_point()
@@ -68,9 +70,11 @@ func step(delta: float) -> void:
 		player.stand_still()
 		world.focus = -1
 	else:
+		var before: Vector2 = player.position
 		player.read_input(RunState.BASE_MOVE_SPEED)
 		player.move(delta)
-		player.position = confine(world.push_out(player.position, Player.RADIUS))
+		var moved: Vector2 = confine(world.push_out(player.position, Player.RADIUS))
+		player.position = layout.slide(before, moved, Player.RADIUS)
 		world.focus = world.nearest(player.position, Player.RADIUS)
 	_render()
 
@@ -79,9 +83,13 @@ func step(delta: float) -> void:
 func spawn_point() -> Vector2:
 	var gate_position: Variant = layout.gate_position(Meta.state.current_gate)
 	if gate_position is Vector2:
-		var front: Vector2 = gate_position + Vector2.DOWN * (HubWorld.GATE_RADIUS + Player.RADIUS + RETURN_GAP)
-		return confine(front)
+		return confine(return_point(gate_position))
 	return layout.bounds.get_center()
+
+
+## The spot just in front of (below) a gate at gate_position, out of its reach.
+static func return_point(gate_position: Vector2) -> Vector2:
+	return gate_position + Vector2.DOWN * (HubWorld.GATE_RADIUS + Player.RADIUS + RETURN_GAP)
 
 
 ## pos kept inside the hub's bounds, for a body the player's size.
@@ -215,7 +223,7 @@ func _on_title_requested() -> void:
 
 
 func _render() -> void:
-	camera.position = player.position
+	camera.position = player.position.round()  # whole pixels keep the map's pixel art unsmoothed
 	grid.view_center = camera.position
 	grid.queue_redraw()
 	world.queue_redraw()

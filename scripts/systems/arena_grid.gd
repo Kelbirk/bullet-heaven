@@ -10,12 +10,16 @@ const BACKGROUND_COLOR: Color = Color(0.07, 0.07, 0.1)
 
 ## World position at the center of the view (the camera's position).
 var view_center: Vector2 = Vector2.ZERO
+## False draws only the background (the hub hides the lines under its map).
+var show_lines: bool = true
 
 
 func _draw() -> void:
 	var size: Vector2 = get_viewport_rect().size
 	var rect: Rect2 = Rect2(view_center - size * 0.5, size)
 	draw_rect(rect, BACKGROUND_COLOR)
+	if not show_lines:
+		return
 	var points: PackedVector2Array = visible_lines(rect, GRID_SPACING)
 	if not points.is_empty():
 		draw_multiline(points, LINE_COLOR, LINE_WIDTH)

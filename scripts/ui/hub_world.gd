@@ -1,6 +1,7 @@
 class_name HubWorld
 extends Node2D
-## The walkable hub's contents (docs/design.md, "The hub"), from a HubLayout: the floor, gate
+## The walkable hub's contents (docs/design.md, "The hub"), from a HubLayout: the floor (its
+## tiled map, baked once by HubMap, and its live props, else a plain rect of the bounds), gate
 ## portals colored by rank and labeled with rank, name and Cleared or Locked, and characters (an
 ## idle animation from their HubNpc sprite_frames, else a colored circle) with their names and a ! while
 ## they have a scene not seen yet. Draws everything in one _draw(),
@@ -33,6 +34,8 @@ const LABEL_FONT_SIZE: int = 16
 const LABEL_WIDTH: float = 360.0
 const LABEL_GAP: float = 10.0
 const UNSEEN_MARK: String = "!"
+## Seconds between neighbouring animated props' loops, so braziers do not flicker in step.
+const ANIM_PHASE_STEP: float = 0.618034
 const INTERACT_ACTION: StringName = &"interact"
 
 var layout: HubLayout
@@ -47,12 +50,15 @@ var npcs: Array[HubNpc] = []
 var focus: int = -1
 ## Seconds of idle animation so far; advance() moves it on.
 var anim_time: float = 0.0
+## The layout's tiled floor and props, baked by setup(), or null for a plain floor.
+var map_texture: ImageTexture
 
 
 ## Fills the rows from a layout. Gates it places that ContentDB does not know are left out
 ## (validate_data.gd reports them).
 func setup(next: HubLayout) -> void:
 	layout = next
+	map_texture = HubMap.bake(layout)
 	kinds.clear()
 	ids.clear()
 	positions.clear()
@@ -136,8 +142,8 @@ func _add(kind: Kind, id: StringName, pos: Vector2, radius: float, npc: HubNpc) 
 func _draw() -> void:
 	if layout == null:
 		return
-	draw_rect(layout.bounds, FLOOR_COLOR)
-	draw_rect(layout.bounds, BORDER_COLOR, false, BORDER_WIDTH)
+	_draw_floor()
+	_draw_live_props()
 	for i: int in count():
 		if kinds[i] == Kind.GATE:
 			_draw_gate(i)
@@ -151,6 +157,27 @@ func _draw() -> void:
 		var prompt: String = SystemMessages.text(prompt_id,
 			{ "key": MessagePanel.action_key_name(INTERACT_ACTION) })
 		_label(pos + Vector2(0.0, _extent(focus) + LABEL_GAP + LABEL_FONT_SIZE * 2.0), prompt, FOCUS_COLOR)
+
+
+func _draw_floor() -> void:
+	if map_texture == null:
+		draw_rect(layout.bounds, FLOOR_COLOR)
+		draw_rect(layout.bounds, BORDER_COLOR, false, BORDER_WIDTH)
+		return
+	draw_texture(map_texture, layout.map_origin())
+
+
+## The layout's live props (the baked map holds the rest); loops are each a phase step apart.
+func _draw_live_props() -> void:
+	for i: int in layout.props.size():
+		var prop: HubProp = layout.props[i]
+		if not prop.is_live():
+			continue
+		var texture: Texture2D = prop.frame_texture(anim_time + i * ANIM_PHASE_STEP)
+		draw_set_transform(prop.position, 0.0,
+			Vector2(-1.0 if prop.flip_h else 1.0, 1.0) * prop.draw_scale(layout.tile_scale))
+		draw_texture(texture, -texture.get_size() * 0.5)
+		draw_set_transform(Vector2.ZERO)
 
 
 func _draw_gate(i: int) -> void:

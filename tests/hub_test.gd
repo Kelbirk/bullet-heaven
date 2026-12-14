@@ -4,7 +4,8 @@ extends SceneTree
 ## instructor's Status Window choice at the end of a scene, locked
 ## gates, the gate panel, the status pop-up, movement stopping under panels and scenes, where the
 ## player stands on return from a gate, the hub menu (Esc), and entering a gate from its panel.
-## Also character idle animations: the frame clock, frame durations and looping.
+## Also character idle animations: the frame clock, frame durations and looping, and a layout's
+## floors and walls: the feet stop at a floor's edge and at a wall, and slide along it.
 ## Run: godot --headless --path . --script tests/hub_test.gd
 
 const HUB_SCENE: String = "res://scenes/hub.tscn"
@@ -27,6 +28,26 @@ const MOVE_TOLERANCE: float = 0.5
 const NEAR_GAP: float = 10.0
 ## Frames for a deferred scene change to finish.
 const SCENE_CHANGE_FRAMES: int = 3
+## Floors and walls check: a floor around the start, a wall above it wider than one second's
+## diagonal walk, and the feet this far below the player's position.
+const WALL_FLOOR: Rect2 = Rect2(-300.0, -150.0, 600.0, 300.0)
+const WALL: Rect2 = Rect2(-200.0, -100.0, 400.0, 40.0)
+const WALL_FOOT_OFFSET: float = 20.0
+## Tile grid check: a room of 3x2 floor tiles in a ring of walls, centered on the start, and a
+## solid prop on its right half.
+const TILES_PATH: String = "res://data/hub/hub1_tiles.tres"
+const TILE_ROOM: PackedStringArray = ["#####", "#...#", "#...#", "#####"]
+const TILE_ROOM_SCALE: int = 3
+const PROP_TEXTURE: String = "res://assets/Desk.png"
+const PROP_OFFSET: Vector2 = Vector2(96.0, 0.0)
+const PROP_SOLID: Rect2i = Rect2i(0, 0, 16, 48)
+## Stretch check: the desk picture stretched to this size, keeping this many edge pixels.
+const STRETCH_SIZE: Vector2i = Vector2i(70, 100)
+const STRETCH_EDGE: int = 10
+## Animated prop check: a looping prop drawn live at the characters' scale.
+const ANIMATED_PROP_FRAMES: String = "res://data/hub/brazier.tres"
+## A blocked step is refused whole, so the player stops up to one step short of a floor's edge.
+const STEP_DISTANCE: float = RunState.BASE_MOVE_SPEED * TestUtils.STEP
 
 
 func _initialize() -> void:
@@ -38,6 +59,7 @@ func _initialize() -> void:
 	await process_frame  # scene changes need the tree running
 	var hub: Hub = await _load_hub()
 	_check_movement(t, hub)
+	_check_walls(t, hub)
 	_check_animation(t, hub)
 	await _check_talk(t, hub)
 	_check_talk_status(t, hub)
@@ -73,7 +95,7 @@ func _check_movement(t: TestUtils, hub: Hub) -> void:
 	_steps(hub, MOVE_FRAMES)
 	t.check_near(hub.player.position.y - start.y, RunState.BASE_MOVE_SPEED, MOVE_TOLERANCE,
 		"holding down for 1 s moves the player at run speed")
-	t.check(hub.camera.position == hub.player.position, "the camera follows the player")
+	t.check(hub.camera.position == hub.player.position.round(), "the camera follows the player, to the pixel")
 	_steps(hub, CROSS_FRAMES)
 	t.check_near(hub.player.position.y, bounds.end.y - Player.RADIUS, MOVE_TOLERANCE,
 		"the bounds stop the player")
@@ -89,6 +111,128 @@ func _check_movement(t: TestUtils, hub: Hub) -> void:
 
 
 ## The hub's step moves the idle clock on; frames loop and map onto the sheet's grid.
+## The test layout has no floors or walls; this gives it some, then puts it and the player back.
+func _check_walls(t: TestUtils, hub: Hub) -> void:
+	var layout: HubLayout = hub.layout
+	var was: Vector2 = hub.player.position
+	layout.floors = [WALL_FLOOR]
+	layout.walls = [WALL]
+	layout.foot_offset = WALL_FOOT_OFFSET
+	var start: Vector2 = layout.bounds.get_center()
+	hub.player.position = start
+	TestUtils.hold([&"move_down"])
+	_steps(hub, MOVE_FRAMES * 2)
+	t.check_near(hub.player.position.y, WALL_FLOOR.end.y - Player.RADIUS - WALL_FOOT_OFFSET,
+		STEP_DISTANCE, "the floor's edge stops the player's feet")
+	TestUtils.release_all()
+	hub.player.position = start
+	TestUtils.hold([&"move_up", &"move_right"])
+	_steps(hub, MOVE_FRAMES)
+	TestUtils.release_all()
+	t.check_near(hub.player.position.y, WALL.end.y + Player.RADIUS - WALL_FOOT_OFFSET,
+		STEP_DISTANCE, "a wall stops the player's feet")
+	t.check(hub.player.position.x > start.x, "the player slides along a wall")
+	layout.floors = []
+	layout.walls = []
+	layout.foot_offset = 0.0
+	_check_tiles(t, hub, start)
+	hub.player.position = was
+	_steps(hub, 1)
+
+
+## A tile grid: walls stop the feet, a solid prop stops them, and the map bakes at tile_scale.
+## Puts the layout back without a grid.
+func _check_tiles(t: TestUtils, hub: Hub, start: Vector2) -> void:
+	var layout: HubLayout = hub.layout
+	layout.tiles = load(TILES_PATH) as HubTiles
+	layout.tile_rows = TILE_ROOM
+	layout.tile_scale = TILE_ROOM_SCALE
+	layout.map_center = start
+	var prop: HubProp = HubProp.new()
+	prop.texture = load(PROP_TEXTURE) as Texture2D
+	prop.position = start + PROP_OFFSET
+	prop.solid = PROP_SOLID
+	layout.props = [prop]
+	hub.world.setup(layout)
+	var tile: float = layout.tile_world_size()
+	t.check(hub.world.map_texture != null
+		and hub.world.map_texture.get_size() == Vector2(TILE_ROOM[0].length(), TILE_ROOM.size()) * tile,
+		"the tile grid bakes into a map at tile_scale")
+	t.check(layout.tile_at(start) == HubLayout.FLOOR_TILE, "the room's middle is floor")
+	hub.player.position = start
+	TestUtils.hold([&"move_down"])
+	_steps(hub, MOVE_FRAMES)
+	TestUtils.release_all()
+	t.check_near(hub.player.position.y, layout.map_origin().y + (TILE_ROOM.size() - 1) * tile - Player.RADIUS,
+		STEP_DISTANCE, "a wall tile stops the player's feet")
+	hub.player.position = start
+	TestUtils.hold([&"move_right"])
+	_steps(hub, MOVE_FRAMES)
+	TestUtils.release_all()
+	t.check_near(hub.player.position.x, layout.solid_rect(prop).position.x - Player.RADIUS,
+		STEP_DISTANCE, "a solid prop stops the player's feet")
+	layout.tiles = null
+	layout.tile_rows = []
+	layout.props = []
+	layout.map_center = Vector2.ZERO
+	hub.world.setup(layout)
+	t.check(hub.world.map_texture == null, "a layout without a grid has no map")
+	_check_stretch(t, prop)
+	_check_animated_prop(t, hub)
+
+
+## Looping and detailed props are drawn at SpriteLoop.ART_SCALE and left out of the baked map;
+## baking leaves textures as they were.
+func _check_animated_prop(t: TestUtils, hub: Hub) -> void:
+	var layout: HubLayout = hub.layout
+	var prop: HubProp = HubProp.new()
+	prop.sprite_frames = load(ANIMATED_PROP_FRAMES) as SpriteFrames
+	t.check(layout.prop_rect(prop).size == Vector2(prop.art_size()) * SpriteLoop.ART_SCALE,
+		"a looping prop is the size of a frame at the characters' scale")
+	layout.tiles = load(TILES_PATH) as HubTiles
+	layout.tile_rows = TILE_ROOM
+	var plain: Image = HubMap.bake(layout).get_image()
+	layout.props = [prop]
+	t.check(HubMap.bake(layout).get_image().get_data() == plain.get_data(),
+		"a looping prop is not baked into the map")
+	var detailed: HubProp = HubProp.new()
+	detailed.texture = load(PROP_TEXTURE) as Texture2D
+	detailed.detailed = true
+	layout.props = [detailed]
+	t.check(layout.prop_rect(detailed).size == detailed.texture.get_size() * SpriteLoop.ART_SCALE
+		and HubMap.bake(layout).get_image().get_data() == plain.get_data(),
+		"a detailed prop is drawn at the characters' scale, not baked")
+	var flipped: HubProp = HubProp.new()
+	flipped.texture = load(PROP_TEXTURE) as Texture2D
+	flipped.flip_h = true
+	layout.props = [flipped]
+	t.check(HubMap.bake(layout).get_image().get_data() == HubMap.bake(layout).get_image().get_data(),
+		"baking twice gives the same map (a flip does not change the texture)")
+	layout.tiles = null
+	layout.tile_rows = []
+	layout.props = []
+
+
+## A prop stretched both ways keeps its edges and repeats the band between them.
+func _check_stretch(t: TestUtils, prop: HubProp) -> void:
+	var plain: Image = prop.art_image()
+	prop.stretch_width = STRETCH_SIZE.x
+	prop.stretch_height = STRETCH_SIZE.y
+	for edge: String in ["stretch_left", "stretch_right", "stretch_top", "stretch_bottom"]:
+		prop.set(edge, STRETCH_EDGE)
+	var art: Image = prop.art_image()
+	t.check(art.get_size() == STRETCH_SIZE and prop.art_size() == STRETCH_SIZE,
+		"a stretched prop is the size it asks for")
+	var last: Vector2i = STRETCH_SIZE - Vector2i.ONE
+	var plain_last: Vector2i = plain.get_size() - Vector2i.ONE
+	var band: Vector2i = plain.get_size() - Vector2i.ONE * STRETCH_EDGE * 2
+	var inside: Vector2i = Vector2i.ONE * STRETCH_EDGE
+	t.check(art.get_pixelv(Vector2i.ZERO) == plain.get_pixelv(Vector2i.ZERO)
+		and art.get_pixelv(last) == plain.get_pixelv(plain_last)
+		and art.get_pixelv(inside + band) == plain.get_pixelv(inside),
+		"a stretched prop keeps its edges and repeats its band")
+
+
 func _check_animation(t: TestUtils, hub: Hub) -> void:
 	var before: float = hub.world.anim_time
 	_steps(hub, MOVE_FRAMES)

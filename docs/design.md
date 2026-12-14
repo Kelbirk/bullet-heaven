@@ -162,12 +162,12 @@ res://  (the repository root)
     enemies/        one .tres per enemy type
     upgrades/       one .tres per upgrade
     gates/          one .tres per gate (rank, waves, boss, rewards); shown in the hub
-    hub/            hub_layout.tres (M11: bounds, gate and character placement)
+    hub/            hub_layout.tres (M11: bounds, gate and character placement; tile map, props, floors and walls), hub1_tiles.tres, brazier.tres
     story/          characters.json, chapter_01.json, chapter_02.json, ...,
                     story_config.json (start_scene), system_messages.json (message templates)
   scripts/
     resources/      weapon_data.gd, enemy_data.gd, upgrade_data.gd,
-                    wave_data.gd, gate_data.gd, hub_layout.gd, hub_npc.gd (M11)
+                    wave_data.gd, gate_data.gd, hub_layout.gd, hub_npc.gd (M11), hub_tiles.gd, hub_prop.gd
     systems/        enemy_manager.gd, projectile_manager.gd, spawner.gd,
                     xp_manager.gd, upgrade_manager.gd, weapon_system.gd, weapon_fx.gd (M12),
                     story_manager.gd, system_messages.gd,
@@ -178,7 +178,7 @@ res://  (the repository root)
     core/           game.gd, run_state.gd, meta_state.gd, save_system.gd
     ui/             hud.gd, upgrade_menu.gd, status_window.gd, hub.gd, dialogue.gd,
                     pause_menu.gd, results_panel.gd, message_panel.gd, title_panel.gd,
-                    hub_world.gd, gate_panel.gd, status_panel.gd, hub_menu.gd (M11)
+                    hub_world.gd, hub_map.gd, gate_panel.gd, status_panel.gd, hub_menu.gd (M11)
   scenes/           the six scenes above
   tests/            smoke_test.gd, story_test.gd, hub_test.gd (M11), weapon_kinds_test.gd (M12), necro_test.gd (M12b), behavior_test.gd and gate_run_test.gd (M13),
                     validate_data.gd, bench.gd,
@@ -316,7 +316,7 @@ Flags are set per scene, when that scene finishes (or is skipped), and the scene
 characters.json is { "characters": [ { "id": "narrator", "display_name": "[Placeholder] Narrator", "color": "#8a8f99" }, ... ] }: an id, a display_name, and a placeholder portrait color. The dialogue box draws the portrait as a box in that color, with the display name above the text.
 data/story/story_config.json holds { "start_scene": "prologue" }, so no scene id is hard-coded.
 The hub (from M11)
-The hub is a walkable area like a gate run: the same player scene, move speed, camera follow and background grid, but no enemies, no health bar and no timer. The player cannot leave its bounds and cannot walk through gates or characters. A session starts at the center of the bounds; coming back from a run, the player stands just in front of (below) the gate they left, out of its reach.
+The hub is a walkable area like a gate run: the same player scene, move speed, camera follow and background grid, but no enemies, no health bar and no timer. The player cannot leave its bounds and cannot walk through gates or characters. A layout may have a tiled map: rows of tiles (# wall, . floor, anything else empty) over a HubTiles sheet, plus props (pictures such as a throne, windows or bookshelves, some with a solid part), all at tile_scale. hub_map.gd bakes it once into one picture drawn under everything: floors and walls repeat their block of the sheet, walls get an outline where they meet anything but wall and cast a shadow on the floor below and to their right, then the still props are stamped on in order, and the result is enlarged without smoothing (the camera keeps to whole pixels so it stays crisp). A live prop is not baked: hub_world.gd draws it every frame over the map at the characters' scale (SpriteLoop.ART_SCALE). One with sprite_frames loops (a brazier, data/hub/brazier.tres), each a phase step apart so their fires do not flicker in step; a detailed one is a still picture at the characters' resolution (the stained glass windows). The grid's lines are then hidden. The first hub is the throne room (assets/Hub1 Tileset.png at 3x, 48 px tiles): a hall with stained glass windows either side of the throne on its raised marble dais, a long, wide carpet from the dais with the bandit camp's gate on it and the king before his throne, lit braziers flanking the carpet by the throne and by the gate, a dining room to the west and the instructor's study (bookshelves and a desk) to the east. With a map the player's feet (foot_offset below the sprite's center) must stay on floor tiles, with floors inside one of those rects, and never enter a wall rect or a prop's solid part; a blocked move slides along the wall on the axis that is still free. A session starts at the center of the bounds; coming back from a run, the player stands just in front of (below) the gate they left, out of its reach.
 • Gates stand in the hub as portals, drawn in code and colored by rank, labeled with rank, display name and Cleared or Locked. Walking up to one shows an interact prompt; interact opens a centered gate panel (rank, name, rewards, Enter and Cancel). A locked gate posts a [Locked] System message instead.
 • Characters stand in the hub with their names (an idle animation from the SpriteFrames in their HubNpc entry, data/hub/*_idle.tres, else a circle in their characters.json color), and a ! when they have a scene the player has not seen. Interact plays that character's newest available scene in the dialogue box. A character that offers_status (the instructor) also shows a Status Window button on the last line of that scene, beside Next; it ends the scene (counted as seen) and opens the status window. Next and Skip end the scene without it.
 • The status window is a centered pop-up, opened and closed with the status action (Tab, gamepad Back), and also closed with the pause action or its Close button. Stat points are spent there. The status action is read before the GUI, so Tab does not move focus inside the pop-up.
@@ -331,6 +331,38 @@ class_name HubLayout extends Resource
 @export var gate_ids: Array[StringName] = [] # campaign gates, in the same order as...
 @export var gate_positions: PackedVector2Array = []  # ...where each one stands
 @export var npcs: Array[HubNpc] = []
+@export var tiles: HubTiles                  # the sheet, or null for a plain floor over the grid
+@export var tile_rows: PackedStringArray = [] # one string per row, one character per tile
+@export var tile_scale: int = 1              # world pixels per sheet pixel
+@export var map_center: Vector2 = Vector2.ZERO
+@export var props: Array[HubProp] = []       # stamped on in order
+@export var floors: Array[Rect2] = []        # where the feet may stand (union); empty: all of bounds
+@export var walls: Array[Rect2] = []         # where they may not; both kept Player.RADIUS from the feet
+@export var foot_offset: float = 0.0         # from the player's position down to their feet
+# scripts/resources/hub_tiles.gd
+class_name HubTiles extends Resource
+@export var texture: Texture2D               # the sheet (assets/Hub1 Tileset.png)
+@export var tile_size: int = 16
+@export var floor_block: Rect2i              # the part of the sheet floor tiles repeat...
+@export var wall_block: Rect2i               # ...and wall tiles, whole tiles
+@export var outline_color: Color             # a wall's 1 px edge toward anything but wall
+@export var shadow_color: Color              # a wall's shadow on the floor below and to its right
+@export var shadow_width: int = 3
+# scripts/resources/hub_prop.gd
+class_name HubProp extends Resource
+@export var texture: Texture2D               # a still picture, baked at tile_scale, or...
+@export var detailed: bool = false           # ...drawn live at SpriteLoop.ART_SCALE, or...
+@export var sprite_frames: SpriteFrames      # ...a loop drawn live at SpriteLoop.ART_SCALE
+@export var animation: StringName = &"idle"
+@export var position: Vector2                # the picture's center, in world space
+@export var flip_h: bool = false
+@export var solid: Rect2i                    # in the picture's pixels; empty: walked over
+@export var stretch_height: int = 0          # stretch a picture (the carpet) to this many pixels,
+@export var stretch_top: int = 0             # keeping its top and bottom rows and repeating
+@export var stretch_bottom: int = 0          # the band between them
+@export var stretch_width: int = 0           # the same across, keeping its left and right
+@export var stretch_left: int = 0            # columns (the carpet's borders)
+@export var stretch_right: int = 0
 # scripts/resources/hub_npc.gd
 class_name HubNpc extends Resource
 @export var character_id: StringName         # an id in characters.json

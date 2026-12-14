@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="HubTiles" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/hub_tiles.gd" id="1_tiles"]
+[ext_resource type="Texture2D" path="res://assets/Hub1 Tileset.png" id="2_sheet"]
+
+[resource]
+script = ExtResource("1_tiles")
+texture = ExtResource("2_sheet")
+tile_size = 16
+floor_block = Rect2i(32, 32, 32, 32)
+wall_block = Rect2i(32, 96, 32, 32)
+outline_color = Color(0.14902, 0.14902, 0.172549, 1)
+shadow_color = Color(0.654902, 0.713726, 0.756863, 1)
+shadow_width = 3

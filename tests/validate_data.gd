@@ -202,8 +202,9 @@ func _check_gate_scenes(t: TestUtils, gates: Dictionary[StringName, GateData]) -
 
 
 ## A hub layout places known gates (the campaign layout: every campaign gate exactly once) and
-## characters with known scenes, all inside its bounds, none overlapping each other or the spot
-## where the player starts, with room for the player to pass between them.
+## characters with known scenes, all inside its bounds and on its floor, none overlapping each
+## other or the spot where the player starts, with room for the player to pass between them; the
+## start and the spot in front of each gate are walkable.
 func _check_hub_layout(t: TestUtils, path: String, gates: Dictionary[StringName, GateData],
 		campaign: bool) -> void:
 	var layout: HubLayout = load(path) as HubLayout
@@ -236,13 +237,50 @@ func _check_hub_layout(t: TestUtils, path: String, gates: Dictionary[StringName,
 		spots.append(npc.position)
 		radii.append(HubWorld.NPC_RADIUS)
 	var start: Vector2 = layout.bounds.get_center()
+	_check_hub_map(t, path, layout)
+	t.check(layout.is_walkable(start, Player.RADIUS), "%s: the start is walkable" % path)
+	for gate_spot: Vector2 in layout.gate_positions:
+		t.check(layout.is_walkable(Hub.return_point(gate_spot), Player.RADIUS),
+			"%s: the spot in front of the gate at %s is walkable" % [path, gate_spot])
 	for i: int in spots.size():
+		t.check(layout.is_walkable(spots[i], 0.0), "%s: %s stands on the floor" % [path, spots[i]])
 		t.check(layout.bounds.grow(-radii[i]).has_point(spots[i]), "%s: %s is inside the bounds" % [path, spots[i]])
 		t.check(spots[i].distance_to(start) >= radii[i] + Player.RADIUS,
 			"%s: %s is clear of the start" % [path, spots[i]])
 		for j: int in range(i + 1, spots.size()):
 			t.check(spots[i].distance_to(spots[j]) >= radii[i] + radii[j] + Player.RADIUS * 2.0,
 				"%s: %s and %s do not overlap" % [path, spots[i], spots[j]])
+
+
+## A tiled map's rows are all as wide, its blocks are whole tiles inside the sheet, and its props
+## have a picture (or a playable animation) inside the bounds, with any solid part inside it.
+func _check_hub_map(t: TestUtils, path: String, layout: HubLayout) -> void:
+	if not layout.has_map():
+		return
+	t.check(layout.tile_scale > 0, "%s: tile_scale > 0" % path)
+	t.check(layout.tiles.texture != null and layout.tiles.tile_size > 0,
+		"%s: the tiles have a sheet and a tile size" % path)
+	if layout.tiles.texture == null or layout.tiles.tile_size <= 0:
+		return
+	for row: String in layout.tile_rows:
+		t.check(row.length() == layout.tile_columns(), "%s: every tile row is as wide" % path)
+	var sheet: Rect2i = Rect2i(Vector2i.ZERO, Vector2i(layout.tiles.texture.get_size()))
+	for block: Rect2i in [layout.tiles.floor_block, layout.tiles.wall_block]:
+		t.check(block.has_area() and sheet.encloses(block)
+			and block.size.x % layout.tiles.tile_size == 0 and block.size.y % layout.tiles.tile_size == 0,
+			"%s: block %s is whole tiles inside the sheet" % [path, block])
+	for prop: HubProp in layout.props:
+		t.check(prop.texture != null or prop.is_animated(),
+			"%s: the prop at %s has a picture or an animation" % [path, prop.position])
+		if prop.is_animated():
+			_check_sprite(t, "%s: the prop at %s's animation" % [path, prop.position], prop.sprite_frames,
+				prop.animation)
+		elif prop.texture == null:
+			continue
+		t.check(layout.bounds.encloses(layout.prop_rect(prop)), "%s: the prop at %s is inside the bounds"
+			% [path, prop.position])
+		t.check(Rect2i(Vector2i.ZERO, prop.art_size()).encloses(prop.solid),
+			"%s: the prop at %s has its solid part inside its picture" % [path, prop.position])
 
 
 ## Every requires names a known gate, and following requires never loops.
