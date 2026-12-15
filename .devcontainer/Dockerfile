@@ -6,7 +6,7 @@ ARG GODOT_REPO=godot
 ARG GODOT_TAG=4.7.2-stable
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    wget unzip ca-certificates git nodejs npm xvfb \
+    wget unzip ca-certificates git nodejs npm xvfb imagemagick \
     libgl1 libxcursor1 libxinerama1 libxi6 libxrandr2 libfontconfig1 libasound2t64 \
  && rm -rf /var/lib/apt/lists/*
 

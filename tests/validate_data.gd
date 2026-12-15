@@ -236,6 +236,8 @@ func _check_hub_layout(t: TestUtils, path: String, gates: Dictionary[StringName,
 				npc.animation)
 		spots.append(npc.position)
 		radii.append(HubWorld.NPC_RADIUS)
+	if layout.gate_frames != null:
+		_check_sprite(t, "%s: the gate portal" % path, layout.gate_frames, layout.gate_animation)
 	var start: Vector2 = layout.bounds.get_center()
 	_check_hub_map(t, path, layout)
 	t.check(layout.is_walkable(start, Player.RADIUS), "%s: the start is walkable" % path)

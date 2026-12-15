@@ -17,6 +17,9 @@ extends Resource
 ## The world position of the picture's center.
 @export var position: Vector2
 @export var flip_h: bool = false
+## A live prop's size as a multiple of SpriteLoop.ART_SCALE (a throne larger than the characters);
+## a baked picture ignores it.
+@export var live_scale: float = 1.0
 ## The part of the picture or frame (in its own pixels, before any flip) the player's feet cannot enter;
 ## an empty rect is walked over (a carpet, a window high on the wall).
 @export var solid: Rect2i = Rect2i()
@@ -43,9 +46,10 @@ func is_live() -> bool:
 	return is_animated() or detailed
 
 
-## World pixels per picture pixel: the layout's tile_scale for a baked picture.
+## World pixels per picture pixel: the layout's tile_scale for a baked picture, else
+## SpriteLoop.ART_SCALE times live_scale.
 func draw_scale(tile_scale: int) -> float:
-	return SpriteLoop.ART_SCALE if is_live() else float(tile_scale)
+	return SpriteLoop.ART_SCALE * live_scale if is_live() else float(tile_scale)
 
 
 ## The frame shown time seconds into the loop, or the still picture.

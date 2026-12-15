@@ -6,20 +6,22 @@
 [ext_resource type="SpriteFrames" path="res://data/hub/instructor_idle.tres" id="4_instr"]
 [ext_resource type="Script" path="res://scripts/resources/hub_prop.gd" id="5_prop"]
 [ext_resource type="Resource" path="res://data/hub/hub1_tiles.tres" id="6_tiles"]
+[ext_resource type="SpriteFrames" path="res://data/hub/gate_portal.tres" id="8_gate"]
 [ext_resource type="Texture2D" path="res://assets/Long_regal_carpet_for_a_throne.png" id="t_carpet"]
 [ext_resource type="Texture2D" path="res://assets/Stained_glass_window_large.png" id="t_window"]
-[ext_resource type="Texture2D" path="res://assets/Regal_throne_facing_south.png" id="t_throne"]
-[ext_resource type="Texture2D" path="res://assets/Medieval_bookshelf.png" id="t_shelf"]
-[ext_resource type="Texture2D" path="res://assets/Medieval_bookshelf2.png" id="t_shelf2"]
-[ext_resource type="Texture2D" path="res://assets/Desk.png" id="t_desk"]
-[ext_resource type="Texture2D" path="res://assets/Wooden_table_and_chairs.png" id="t_table"]
-[ext_resource type="Texture2D" path="res://assets/Raised Marble Dais.png" id="t_dais"]
+[ext_resource type="Texture2D" path="res://assets/stained_glass_window 2.png" id="t_window2"]
+[ext_resource type="Texture2D" path="res://assets/Stained Window 3.png" id="t_window3"]
+[ext_resource type="Texture2D" path="res://assets/Stained Window 4.png" id="t_window4"]
+[ext_resource type="Texture2D" path="res://assets/High res throne.png" id="t_throne"]
+[ext_resource type="Texture2D" path="res://assets/High-res bookshelf.png" id="t_shelf"]
+[ext_resource type="Texture2D" path="res://assets/A_wizard_s_desk.png" id="t_desk"]
+[ext_resource type="Texture2D" path="res://assets/Table.png" id="t_table"]
 [ext_resource type="SpriteFrames" path="res://data/hub/brazier.tres" id="7_brazier"]
 
 [sub_resource type="Resource" id="Resource_king"]
 script = ExtResource("2_npc")
 character_id = &"king"
-position = Vector2(0, -336)
+position = Vector2(0, -240)
 scenes = Array[StringName]([&"hub_king_01"])
 scene_flags = Array[StringName]([&""])
 sprite_frames = ExtResource("3_king")
@@ -47,7 +49,7 @@ stretch_right = 17
 
 [sub_resource type="Resource" id="Prop_window_0"]
 script = ExtResource("5_prop")
-texture = ExtResource("t_window")
+texture = ExtResource("t_window2")
 detailed = true
 position = Vector2(-480, -648)
 
@@ -59,60 +61,63 @@ position = Vector2(-168, -648)
 
 [sub_resource type="Resource" id="Prop_window_3"]
 script = ExtResource("5_prop")
-texture = ExtResource("t_window")
+texture = ExtResource("t_window4")
 detailed = true
 position = Vector2(168, -648)
 
 [sub_resource type="Resource" id="Prop_window_4"]
 script = ExtResource("5_prop")
-texture = ExtResource("t_window")
+texture = ExtResource("t_window3")
 detailed = true
 position = Vector2(480, -648)
-
-[sub_resource type="Resource" id="Prop_dais"]
-script = ExtResource("5_prop")
-texture = ExtResource("t_dais")
-position = Vector2(1.5, -516)
-solid = Rect2i(21, 12, 70, 45)
-stretch_width = 113
-stretch_left = 41
-stretch_right = 43
 
 [sub_resource type="Resource" id="Prop_throne"]
 script = ExtResource("5_prop")
 texture = ExtResource("t_throne")
-position = Vector2(0, -579)
-solid = Rect2i(7, 3, 34, 45)
+detailed = true
+position = Vector2(0, -448)
+live_scale = 2.0
+solid = Rect2i(12, 30, 232, 214)
 
 [sub_resource type="Resource" id="Prop_west_shelf"]
 script = ExtResource("5_prop")
 texture = ExtResource("t_shelf")
-position = Vector2(-1110, -144)
-solid = Rect2i(2, 5, 45, 42)
+detailed = true
+position = Vector2(-1104, -111)
+live_scale = 1.5
+solid = Rect2i(21, 9, 216, 237)
 
 [sub_resource type="Resource" id="Prop_west_table"]
 script = ExtResource("5_prop")
 texture = ExtResource("t_table")
-position = Vector2(-1008, 96)
-solid = Rect2i(2, 6, 45, 41)
+detailed = true
+position = Vector2(-1008, 120)
+live_scale = 1.5
+solid = Rect2i(8, 34, 240, 194)
 
 [sub_resource type="Resource" id="Prop_east_shelf"]
 script = ExtResource("5_prop")
 texture = ExtResource("t_shelf")
-position = Vector2(888, -144)
-solid = Rect2i(2, 5, 45, 42)
+detailed = true
+position = Vector2(912, -111)
+live_scale = 1.5
+solid = Rect2i(21, 9, 216, 237)
 
 [sub_resource type="Resource" id="Prop_east_shelf2"]
 script = ExtResource("5_prop")
-texture = ExtResource("t_shelf2")
-position = Vector2(1032, -144)
-solid = Rect2i(5, 2, 38, 45)
+texture = ExtResource("t_shelf")
+detailed = true
+position = Vector2(1104, -111)
+live_scale = 1.5
+solid = Rect2i(21, 9, 216, 237)
 
 [sub_resource type="Resource" id="Prop_east_desk"]
 script = ExtResource("5_prop")
 texture = ExtResource("t_desk")
-position = Vector2(1110, 168)
-solid = Rect2i(5, 5, 39, 42)
+detailed = true
+position = Vector2(1104, 200)
+live_scale = 1.5
+solid = Rect2i(10, 10, 236, 218)
 
 [sub_resource type="Resource" id="Prop_brazier_w0"]
 script = ExtResource("5_prop")
@@ -143,9 +148,10 @@ script = ExtResource("1_layout")
 bounds = Rect2(-1344, -768, 2688, 1536)
 gate_ids = Array[StringName]([&"bandit_camp_e"])
 gate_positions = PackedVector2Array(0, 364)
+gate_frames = ExtResource("8_gate")
 npcs = Array[ExtResource("2_npc")]([SubResource("Resource_king"), SubResource("Resource_instructor")])
 tiles = ExtResource("6_tiles")
 tile_rows = PackedStringArray("                                                        ", "             ##############################             ", "             ##############################             ", "             ##############################             ", "             #............................#             ", "             #............................#             ", "             #............................#             ", "             #............................#             ", "             #............................#             ", "  ########## #............................# ##########  ", "  ########## #............................# ##########  ", "  ########## #............................# ##########  ", "  #........# #............................# #........#  ", "  #........# #............................# #........#  ", "  #........###............................###........#  ", "  #..................................................#  ", "  #..................................................#  ", "  #..................................................#  ", "  #........###............................###........#  ", "  #........# #............................# #........#  ", "  #........# #............................# #........#  ", "  #........# #............................# #........#  ", "  ########## #............................# ##########  ", "             #............................#             ", "             #............................#             ", "             #............................#             ", "             #............................#             ", "             #............................#             ", "             ##############################             ", "                                                        ", "                                                        ", "                                                        ")
 tile_scale = 3
-props = Array[ExtResource("5_prop")]([SubResource("Prop_carpet"), SubResource("Prop_window_0"), SubResource("Prop_window_1"), SubResource("Prop_window_3"), SubResource("Prop_window_4"), SubResource("Prop_dais"), SubResource("Prop_throne"), SubResource("Prop_brazier_w0"), SubResource("Prop_brazier_w3"), SubResource("Prop_brazier_e4"), SubResource("Prop_brazier_e7"), SubResource("Prop_west_shelf"), SubResource("Prop_west_table"), SubResource("Prop_east_shelf"), SubResource("Prop_east_shelf2"), SubResource("Prop_east_desk")])
+props = Array[ExtResource("5_prop")]([SubResource("Prop_carpet"), SubResource("Prop_window_0"), SubResource("Prop_window_1"), SubResource("Prop_window_3"), SubResource("Prop_window_4"), SubResource("Prop_throne"), SubResource("Prop_brazier_w0"), SubResource("Prop_brazier_w3"), SubResource("Prop_brazier_e4"), SubResource("Prop_brazier_e7"), SubResource("Prop_west_shelf"), SubResource("Prop_west_table"), SubResource("Prop_east_shelf"), SubResource("Prop_east_shelf2"), SubResource("Prop_east_desk")])
 foot_offset = 38.0

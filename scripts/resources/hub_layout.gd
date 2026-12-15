@@ -13,6 +13,10 @@ const FLOOR_TILE: String = "."
 ## Gate ids, in the same order as gate_positions.
 @export var gate_ids: Array[StringName] = []
 @export var gate_positions: PackedVector2Array = []
+## The portal every gate loops (data/hub/gate_portal.tres), drawn at SpriteLoop.ART_SCALE, or
+## null to draw gates as rank-colored circles.
+@export var gate_frames: SpriteFrames
+@export var gate_animation: StringName = &"idle"
 @export var npcs: Array[HubNpc] = []
 
 @export_group("Map")
@@ -40,6 +44,14 @@ const FLOOR_TILE: String = "."
 func gate_position(gate_id: StringName) -> Variant:
 	var i: int = gate_ids.find(gate_id)
 	return gate_positions[i] if i >= 0 and i < gate_positions.size() else null
+
+
+## The gate portal's frame time seconds into its loop, or null without gate_frames.
+func gate_texture(time: float) -> Texture2D:
+	if gate_frames == null:
+		return null
+	var frame: int = SpriteLoop.frame_at(SpriteLoop.frame_ends(gate_frames, gate_animation), time)
+	return gate_frames.get_frame_texture(gate_animation, frame)
 
 
 ## Whether a body of this radius at pos has its feet on the floor and clear of every wall.

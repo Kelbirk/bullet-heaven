@@ -2,7 +2,8 @@ class_name HubWorld
 extends Node2D
 ## The walkable hub's contents (docs/design.md, "The hub"), from a HubLayout: the floor (its
 ## tiled map, baked once by HubMap, and its live props, else a plain rect of the bounds), gate
-## portals colored by rank and labeled with rank, name and Cleared or Locked, and characters (an
+## portals (the layout's looping gate_frames, else circles colored by rank) labeled in the rank's
+## color with rank, name and Cleared or Locked, and characters (an
 ## idle animation from their HubNpc sprite_frames, else a colored circle) with their names and a ! while
 ## they have a scene not seen yet. Draws everything in one _draw(),
 ## plus an interact prompt under whatever is in reach (focus). Things are solid: push_out()
@@ -183,11 +184,20 @@ func _draw_live_props() -> void:
 func _draw_gate(i: int) -> void:
 	var gate: GateData = ContentDB.gate(ids[i])
 	var color: Color = RANK_COLORS.get(gate.rank, TEXT_COLOR)
-	if not Meta.state.is_gate_available(gate):
-		color.a = LOCKED_ALPHA
-	draw_circle(positions[i], radii[i], color.darkened(GATE_FILL_DARKEN))
-	draw_arc(positions[i], radii[i], 0.0, TAU, ARC_POINTS, color, RING_WIDTH)
-	_label(positions[i] - Vector2(0.0, radii[i] + LABEL_GAP), gate_label(gate), TEXT_COLOR)
+	var available: bool = Meta.state.is_gate_available(gate)
+	if _has_sprite(i):
+		var texture: Texture2D = layout.gate_texture(anim_time + i * ANIM_PHASE_STEP)
+		draw_set_transform(positions[i], 0.0, Vector2.ONE * SpriteLoop.ART_SCALE)
+		draw_texture(texture, -texture.get_size() * 0.5,
+			Color(1.0, 1.0, 1.0, 1.0 if available else LOCKED_ALPHA))
+		draw_set_transform(Vector2.ZERO)
+	else:
+		var ring: Color = color
+		if not available:
+			ring.a = LOCKED_ALPHA
+		draw_circle(positions[i], radii[i], ring.darkened(GATE_FILL_DARKEN))
+		draw_arc(positions[i], radii[i], 0.0, TAU, ARC_POINTS, ring, RING_WIDTH)
+	_label(positions[i] - Vector2(0.0, _extent(i) + LABEL_GAP), gate_label(gate), color)
 
 
 func _draw_npc(i: int) -> void:
@@ -214,14 +224,17 @@ func _draw_sprite(i: int) -> void:
 
 
 func _has_sprite(i: int) -> bool:
+	if kinds[i] == Kind.GATE:
+		return layout.gate_frames != null
 	return npcs[i] != null and npcs[i].sprite_frames != null
 
 
 ## How far labels sit above and below a row's center: half the frame for a sprite, else the radius.
 func _extent(i: int) -> float:
-	if _has_sprite(i):
-		return npcs[i].frame_texture(0.0).get_height() * SpriteLoop.ART_SCALE * 0.5
-	return radii[i]
+	if not _has_sprite(i):
+		return radii[i]
+	var frame: Texture2D = layout.gate_texture(0.0) if kinds[i] == Kind.GATE else npcs[i].frame_texture(0.0)
+	return frame.get_height() * SpriteLoop.ART_SCALE * 0.5
 
 
 ## Text centered on x, with its baseline at y.

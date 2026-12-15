@@ -202,6 +202,9 @@ func _check_animated_prop(t: TestUtils, hub: Hub) -> void:
 	t.check(layout.prop_rect(detailed).size == detailed.texture.get_size() * SpriteLoop.ART_SCALE
 		and HubMap.bake(layout).get_image().get_data() == plain.get_data(),
 		"a detailed prop is drawn at the characters' scale, not baked")
+	detailed.live_scale = 2.0
+	t.check(layout.prop_rect(detailed).size == detailed.texture.get_size() * SpriteLoop.ART_SCALE * 2.0,
+		"live_scale enlarges a live prop")
 	var flipped: HubProp = HubProp.new()
 	flipped.texture = load(PROP_TEXTURE) as Texture2D
 	flipped.flip_h = true
@@ -247,6 +250,25 @@ func _check_animation(t: TestUtils, hub: Hub) -> void:
 	t.check(npc.frame_at(0.0) == 0 and npc.frame_at(1.5 / speed) == 1, "frames advance with time")
 	t.check(npc.frame_at(2.5 / speed) == 1, "a frame with a longer duration stays up longer")
 	t.check(npc.frame_at(4.5 / speed) == 0, "the idle animation loops")
+	_check_gate_portal(t, hub)
+
+
+## A layout's gate_frames loop like an idle animation; without them gates have no portal sprite.
+func _check_gate_portal(t: TestUtils, hub: Hub) -> void:
+	var layout: HubLayout = HubLayout.new()
+	t.check(layout.gate_texture(0.0) == null, "a layout without gate_frames has no portal sprite")
+	layout.gate_frames = SpriteFrames.new()
+	layout.gate_animation = &"default"
+	var textures: Array[Texture2D] = []
+	for d: float in ANIM_DURATIONS:
+		textures.append(PlaceholderTexture2D.new())
+		layout.gate_frames.add_frame(layout.gate_animation, textures[-1], d)
+	var speed: float = layout.gate_frames.get_animation_speed(layout.gate_animation)
+	t.check(layout.gate_texture(0.0) == textures[0] and layout.gate_texture(1.5 / speed) == textures[1]
+		and layout.gate_texture(4.5 / speed) == textures[0], "the gate portal loops its frames")
+	var campaign: HubLayout = load(Hub.LAYOUT_PATH) as HubLayout
+	t.check(campaign.gate_frames != null, "the throne room's gates are drawn as portals")
+	t.check(hub.world.layout.gate_frames == null, "the test layout keeps its gates as circles")
 
 
 ## Talking plays the character's scene (with a ! until seen); movement stops meanwhile. The
