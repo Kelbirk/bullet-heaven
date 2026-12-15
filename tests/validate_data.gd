@@ -101,6 +101,8 @@ func _check_enemy(t: TestUtils, e: EnemyData, path: String,
 			_check_sprite(t, "%s: the attack animation" % path, e.sprite_frames, e.attack_animation)
 	if e.raised_frames != null:
 		_check_sprite(t, "%s: the raised animation" % path, e.raised_frames, e.raised_animation)
+	if e.shot_look != null:
+		_check_look(t, "%s: the shot look" % path, e.shot_look)
 	if e.behavior in [EnemyData.Behavior.CHARGER, EnemyData.Behavior.RANGED]:
 		t.check(e.attack_range > 0.0, "%s: an attacking behavior has attack_range > 0" % path)
 		t.check(e.attack_speed > 0.0, "%s: an attacking behavior has attack_speed > 0" % path)
@@ -124,6 +126,8 @@ func _check_weapon(t: TestUtils, w: WeaponData, path: String,
 	t.check(w.pierce >= 0, "%s: pierce >= 0" % path)
 	t.check(w.kind == WeaponData.Kind.PROJECTILE or w.area > 0.0,
 		"%s: an ORBIT, PULSE or RAISE weapon has area > 0" % path)
+	if w.look != null:
+		_check_look(t, "%s: the look" % path, w.look)
 
 
 func _check_upgrade(t: TestUtils, u: UpgradeData, path: String,
@@ -299,6 +303,14 @@ func _check_requires(t: TestUtils, gates: Dictionary[StringName, GateData]) -> v
 				break
 			seen.append(next)
 			next = gates[next].requires
+
+
+## A SpriteLook has a drawable animation and a positive scale.
+func _check_look(t: TestUtils, who: String, look: SpriteLook) -> void:
+	t.check(look.sprite_frames != null and look.scale > 0.0,
+		"%s has sprite_frames and a positive scale" % who)
+	if look.sprite_frames != null:
+		_check_sprite(t, who, look.sprite_frames, look.animation)
 
 
 ## A sprite animation exists, has frames, each with a texture and a positive duration, and

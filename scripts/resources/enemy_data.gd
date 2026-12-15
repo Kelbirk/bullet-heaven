@@ -52,6 +52,9 @@ enum Behavior { CHASE, CHARGER, RANGED, TANK }
 ## drawn like the walk. Without one the ally is a circle tinted toward the skill's color.
 @export var raised_frames: SpriteFrames
 @export var raised_animation: StringName = &"walk"
+## A RANGED type's shot (the archer's arrow), drawn pointed along its flight. Without one the
+## shot is a circle in color with a white ring.
+@export var shot_look: SpriteLook
 
 ## SpriteLoop.frame_ends() of the walk, attack and raised loops, worked out on first use.
 var _walk_ends: PackedFloat32Array = []

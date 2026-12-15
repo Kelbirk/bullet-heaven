@@ -1,6 +1,15 @@
 [gd_resource type="Resource" script_class="WeaponData" format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/weapon_data.gd" id="1_wpn01"]
+[ext_resource type="Script" path="res://scripts/resources/sprite_look.gd" id="8_look"]
+[ext_resource type="SpriteFrames" path="res://data/weapons/sprites/scimitar.tres" id="9_frames"]
+
+[sub_resource type="Resource" id="Resource_look"]
+script = ExtResource("8_look")
+sprite_frames = ExtResource("9_frames")
+animation = &"idle"
+scale = 0.6
+heading_deg = -45.0
 
 [resource]
 script = ExtResource("1_wpn01")
@@ -16,3 +25,4 @@ lifetime = 1.0
 radius = 8.0
 area = 70.0
 color = Color(0.85, 0.85, 1, 1)
+look = SubResource("Resource_look")

@@ -85,7 +85,7 @@ static func _ranged(m: EnemyManager, i: int, data: EnemyData, goal: Vector2, del
 		if m.state_left[i] <= 0.0:
 			if shots != null:
 				shots.spawn(pos, m.aim[i] * data.attack_speed, data.attack_damage, SHOT_RADIUS,
-					SHOT_LIFETIME, 0, data.color, true)
+					SHOT_LIFETIME, 0, data.color, true, data.shot_look)
 			_recover(m, i, data)
 		return
 	m.attack_wait[i] = maxf(0.0, m.attack_wait[i] - delta)

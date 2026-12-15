@@ -32,3 +32,6 @@ enum Kind { PROJECTILE, ORBIT, PULSE, RAISE }
 @export var color: Color = Color.WHITE
 ## Unlocked in every save, old and new, without clearing a gate (MetaState applies it on load).
 @export var starts_unlocked: bool = false
+## Drawn in place of the circle: a PROJECTILE's shot, each ORBIT body, or the tornadoes a PULSE
+## throws out to its blast radius. Null keeps the circles.
+@export var look: SpriteLook

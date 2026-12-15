@@ -76,7 +76,7 @@ static func shoot(data: WeaponData, direction: Vector2, origin: Vector2,
 	for k: int in data.count:
 		var velocity: Vector2 = direction.rotated((k - middle) * SPREAD_ANGLE) * data.speed
 		projectiles.spawn(origin, velocity, data.damage, data.radius, data.lifetime,
-			data.pierce, data.color)
+			data.pierce, data.color, false, data.look)
 
 
 ## Centers of an orbit weapon's data.count bodies, evenly spaced at data.area around origin,

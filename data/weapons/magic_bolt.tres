@@ -1,6 +1,14 @@
 [gd_resource type="Resource" script_class="WeaponData" format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/weapon_data.gd" id="1_wpn01"]
+[ext_resource type="Script" path="res://scripts/resources/sprite_look.gd" id="8_look"]
+[ext_resource type="SpriteFrames" path="res://data/weapons/sprites/wind_slash.tres" id="9_frames"]
+
+[sub_resource type="Resource" id="Resource_look"]
+script = ExtResource("8_look")
+sprite_frames = ExtResource("9_frames")
+animation = &"fly"
+scale = 0.5
 
 [resource]
 script = ExtResource("1_wpn01")
@@ -13,3 +21,4 @@ speed = 350.0
 lifetime = 1.2
 radius = 5.0
 color = Color(0.6, 0.9, 1, 1)
+look = SubResource("Resource_look")

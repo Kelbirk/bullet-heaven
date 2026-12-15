@@ -1,6 +1,15 @@
 [gd_resource type="Resource" script_class="WeaponData" format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/weapon_data.gd" id="1_wpn01"]
+[ext_resource type="Script" path="res://scripts/resources/sprite_look.gd" id="8_look"]
+[ext_resource type="SpriteFrames" path="res://data/weapons/sprites/wind_tornado.tres" id="9_frames"]
+
+[sub_resource type="Resource" id="Resource_look"]
+script = ExtResource("8_look")
+sprite_frames = ExtResource("9_frames")
+animation = &"spin"
+scale = 1.0
+turns = false
 
 [resource]
 script = ExtResource("1_wpn01")
@@ -10,7 +19,9 @@ real_name = "[Placeholder] Concussive Emitter"
 kind = 2
 damage = 8.0
 cooldown = 2.5
-lifetime = 0.3
+lifetime = 1.0
 radius = 1.0
 area = 110.0
-color = Color(0.75, 0.5, 1, 1)
+color = Color(0.55, 0.95, 0.9, 1)
+starts_unlocked = true
+look = SubResource("Resource_look")
