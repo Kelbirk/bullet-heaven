@@ -2,7 +2,7 @@ extends SceneTree
 ## Data validation (docs/design.md, "Testing"): covers data/ and tests/data/.
 ## Grows as content types arrive; M2 checks enemies, M4 weapons, M6 upgrades, M7 the save,
 ## M8 the System message templates, M9 gates, M10 story scenes and characters,
-## M11 hub layouts, M12 weapon areas.
+## M11 hub layouts, M12 weapon areas, gate maps.
 ## Run: godot --headless --path . --script tests/validate_data.gd
 
 const ENEMY_DIRS: PackedStringArray = ["res://data/enemies/", "res://tests/data/"]
@@ -164,6 +164,9 @@ func _check_gate(t: TestUtils, g: GateData, path: String, gates: Dictionary[Stri
 	t.check(enemy_ids.has(g.boss_id), "%s: boss_id %s is a known enemy id" % [path, g.boss_id])
 	t.check(g.reward_skill_id == &"" or weapon_ids.has(g.reward_skill_id),
 		"%s: reward_skill_id %s is a known weapon id" % [path, g.reward_skill_id])
+	if g.map != null:
+		for problem: String in g.map.problems():
+			t.check(false, "%s: map: %s" % [path, problem])
 	for w: WaveData in g.waves:
 		t.check(enemy_ids.has(w.enemy_id), "%s: wave enemy_id %s is a known enemy id" % [path, w.enemy_id])
 		t.check(w.spawns_per_second > 0.0, "%s: spawns_per_second > 0" % path)

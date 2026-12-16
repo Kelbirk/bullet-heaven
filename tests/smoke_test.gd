@@ -53,7 +53,7 @@ func _check_movement(t: TestUtils, game: Game) -> void:
 	var moved: Vector2 = game.player.position - start
 	t.check_near(moved.x, speed, MOVE_TOLERANCE, "holding right for 1 s moves BASE_MOVE_SPEED px right")
 	t.check_near(moved.y, 0.0, MOVE_TOLERANCE, "holding right does not move vertically")
-	t.check(game.camera.position == game.player.position, "camera follows the player")
+	t.check(game.camera.position == game.player.position.round(), "camera follows the player")
 
 	start = game.player.position
 	TestUtils.hold([&"move_down"])  # right is still held
@@ -68,7 +68,7 @@ func _check_movement(t: TestUtils, game: Game) -> void:
 	t.check(game.player.velocity == Vector2.ZERO, "velocity is zero after release")
 	t.check(game.player.position == start, "player stops after release")
 	t.check(game.player.facing.is_equal_approx(Vector2.ONE.normalized()), "facing keeps the last direction")
-	t.check(game.camera.position == game.player.position, "camera still on the player after stopping")
+	t.check(game.camera.position == game.player.position.round(), "camera still on the player after stopping")
 	t.check(not game.player.animation.flip_h, "the sprite faces right after moving right")
 	t.check(game.player.animation.scale.is_equal_approx(Vector2.ONE * SpriteLoop.ART_SCALE),
 		"the hero sprite is drawn at ART_SCALE")

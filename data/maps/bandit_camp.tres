@@ -1,0 +1,60 @@
+[gd_resource type="Resource" script_class="ArenaMap" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/arena_map.gd" id="1_map"]
+[ext_resource type="Script" path="res://scripts/resources/map_layer.gd" id="2_layer"]
+[ext_resource type="Script" path="res://scripts/resources/map_scatter.gd" id="3_scatter"]
+[ext_resource type="Resource" path="res://data/maps/bandit_camp_tiles.tres" id="4_grass"]
+[ext_resource type="Resource" path="res://data/maps/bandit_camp_moss_tiles.tres" id="5_moss"]
+[ext_resource type="Texture2D" path="res://assets/Maps/Campfire1.png" id="6_fire1"]
+[ext_resource type="Texture2D" path="res://assets/Maps/Campfire2.png" id="7_fire2"]
+[ext_resource type="Texture2D" path="res://assets/Maps/Campfire3.png" id="8_fire3"]
+[ext_resource type="Texture2D" path="res://assets/Maps/Tent1.png" id="9_tent1"]
+[ext_resource type="Texture2D" path="res://assets/Maps/Tent2.png" id="10_tent2"]
+[ext_resource type="Texture2D" path="res://assets/Maps/Tent3.png" id="11_tent3"]
+[ext_resource type="Script" path="res://scripts/resources/map_cluster.gd" id="12_cluster"]
+
+[sub_resource type="Resource" id="Resource_grass"]
+script = ExtResource("2_layer")
+tiles = ExtResource("4_grass")
+terrain_fill = 0.5
+smoothing_passes = 4
+
+[sub_resource type="Resource" id="Resource_moss"]
+script = ExtResource("2_layer")
+tiles = ExtResource("5_moss")
+terrain_fill = 0.65
+smoothing_passes = 2
+
+[sub_resource type="Resource" id="Resource_campfires"]
+script = ExtResource("3_scatter")
+textures = Array[Texture2D]([ExtResource("6_fire1"), ExtResource("7_fire2"), ExtResource("8_fire3")])
+count_min = 1
+count_max = 2
+scale = 2
+grounds = PackedInt32Array(0)
+spacing = 180.0
+
+[sub_resource type="Resource" id="Resource_tents"]
+script = ExtResource("3_scatter")
+textures = Array[Texture2D]([ExtResource("9_tent1"), ExtResource("10_tent2"), ExtResource("11_tent3")])
+count_min = 4
+count_max = 6
+scale = 3
+grounds = PackedInt32Array(0, 1)
+spacing = 130.0
+
+[sub_resource type="Resource" id="Resource_camp"]
+script = ExtResource("12_cluster")
+count = 7
+spacing = 1150.0
+radius = 320.0
+pieces = Array[ExtResource("3_scatter")]([SubResource("Resource_campfires"), SubResource("Resource_tents")])
+
+[resource]
+script = ExtResource("1_map")
+layers = Array[ExtResource("2_layer")]([SubResource("Resource_grass"), SubResource("Resource_moss")])
+clusters = Array[ExtResource("12_cluster")]([SubResource("Resource_camp")])
+columns = 32
+rows = 32
+tile_scale = 2
+layout_seed = 1

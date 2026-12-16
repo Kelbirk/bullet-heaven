@@ -137,7 +137,7 @@ Use one pinned Godot 4.x stable release, GDScript with static typing, and only s
 The Godot project (project.godot) sits at the repository root, so res:// is the repo root. In the dev container that is /workspaces/bullet-heaven. Commit the .uid files Godot generates; ignore .godot/.
 project.godot sets the untyped-declaration warning to error, so the typing rule is enforced by the engine.
 Autoloads: MetaState (scripts/core/meta_state.gd) only. It owns permanent progress, the save file, display-name lookup, and scene changes. ContentDB is a static class filled once at startup, not an autoload. Everything inside a run hangs off game.gd in main.tscn.
-Viewport: 1280×720 with canvas_items stretch. The arena is unbounded, with a background grid drawn in code so movement reads.
+Viewport: 1280×720 with canvas_items stretch. The arena is unbounded: its ground is the gate's map repeated without end (see "Gate maps"), or without one a background grid drawn in code so movement reads.
 Scenes (the only .tscn files)
 Scene
 Purpose
@@ -162,16 +162,18 @@ res://  (the repository root)
     enemies/        one .tres per enemy type
     upgrades/       one .tres per upgrade
     gates/          one .tres per gate (rank, waves, boss, rewards); shown in the hub
+    maps/           one ArenaMap .tres per gate ground and the BlobTiles sheets they use (bandit_camp.tres, bandit_camp_tiles.tres, bandit_camp_moss_tiles.tres)
     hub/            hub_layout.tres (M11: bounds, gate and character placement; tile map, props, floors and walls), hub1_tiles.tres, brazier.tres, gate_portal.tres
     story/          characters.json, chapter_01.json, chapter_02.json, ...,
                     story_config.json (start_scene), system_messages.json (message templates)
   scripts/
     resources/      weapon_data.gd, enemy_data.gd, upgrade_data.gd,
-                    wave_data.gd, gate_data.gd, hub_layout.gd, hub_npc.gd (M11), hub_tiles.gd, hub_prop.gd
+                    wave_data.gd, gate_data.gd, hub_layout.gd, hub_npc.gd (M11), hub_tiles.gd, hub_prop.gd,
+                    arena_map.gd, map_layer.gd, map_cluster.gd, map_scatter.gd, blob_tiles.gd
     systems/        enemy_manager.gd, projectile_manager.gd, spawner.gd,
                     xp_manager.gd, upgrade_manager.gd, weapon_system.gd, weapon_fx.gd (M12),
                     story_manager.gd, system_messages.gd,
-                    spatial_hash.gd, content_db.gd (id lookup at startup),
+                    spatial_hash.gd, content_db.gd (id lookup at startup), arena_grid.gd, arena_map_baker.gd, arena_scatter.gd,
                     stat_calc.gd (effective-stat formulas), enemy_behaviors.gd, ally_manager.gd (M12b),
                     gate_rewards.gd (what a clear, death or leave awards)
     entities/       player.gd, health_bar.gd
@@ -180,7 +182,7 @@ res://  (the repository root)
                     pause_menu.gd, results_panel.gd, message_panel.gd, title_panel.gd,
                     hub_world.gd, hub_map.gd, gate_panel.gd, status_panel.gd, hub_menu.gd (M11)
   scenes/           the six scenes above
-  tests/            smoke_test.gd, story_test.gd, hub_test.gd (M11), weapon_kinds_test.gd (M12), necro_test.gd (M12b), behavior_test.gd and gate_run_test.gd (M13),
+  tests/            smoke_test.gd, story_test.gd, hub_test.gd (M11), weapon_kinds_test.gd (M12), necro_test.gd (M12b), behavior_test.gd and gate_run_test.gd (M13), arena_map_test.gd,
                     validate_data.gd, bench.gd,
                     test_utils.gd, run_all.sh
     data/           test_gate.tres, test_gate_locked.tres, test_boss.tres, test_enemy.tres, ...
@@ -289,6 +291,8 @@ class_name GateData extends Resource
 @export var intro_chapter: StringName   # story scene before the run, or empty
 @export var outro_chapter: StringName   # story scene after the first clear, or empty
 @export var requires: StringName        # gate that must be cleared first, or empty
+@export var map: ArenaMap               # the ground (data/maps/), or null for the grid
+Gate maps. A gate's run is played on endless ground, as in a survivor-like: an ArenaMap (scripts/resources/arena_map.gd) is a patch of columns × rows tiles, with pictures scattered over it, that repeats in every direction, so the arena stays unbounded and the ground carries no walls or obstacles (the pictures are walked over). Its layers (MapLayer: a BlobTiles sheet, terrain_fill, smoothing_passes) stack bottom first: the first lies over the bare base, and each later one only on cells whose own tile and all eight neighbours hold the layer before it, since its sheet's base is that terrain, so its edges always meet it. Each layer is generated from layout_seed: each open cell starts as terrain with chance terrain_fill, then smoothing_passes rounds of a majority rule (more than 4 of the 8 neighbours terrain makes terrain, fewer makes base, exactly 4 keeps it; closed cells stay base) grow the cells into patches. Every neighbour count wraps at the edges, which is what makes the copies meet without seams. A BlobTiles sheet (scripts/resources/blob_tiles.gd) is one terrain over a base, a tile for each of the 47 ways a cell's eight neighbours can hold the terrain (a corner counts only with both sides beside it), each slot labeled with its neighbour mask in slot_masks (-1 the plain base, -2 unused). A cell shows its top layer's slot for its mask in that layer, a random one where there are several; a mask the sheet lacks is put together from quarters of tiles whose quarter matches; a cell with no layer shows the first sheet's base. arena_map_baker.gd bakes the patch once per gate into one picture at the sheets' pixel size, and arena_grid.gd draws it repeated over the camera's view in one call, enlarged by tile_scale without smoothing; the run's camera keeps to whole pixels so it stays crisp. Clusters (MapCluster: count per patch, a spacing between cluster centers, a radius, and pieces, each a MapScatter: textures as variants, count_min to count_max per cluster, a whole scale in world pixels per picture pixel, the grounds it may cover, 0 the base and n the nth layer, and a spacing) are placed by arena_scatter.gd from the seed, in order. A cluster's center is a random spot at least its spacing from every other center where its first piece's first picture fits; the rest of its pictures go at random spots within radius of it. Every picture stands where every tile under it is one of its piece's grounds and its center is at least its spacing from every picture already placed (all distances wrapped); a center or picture gives up after 40 tries. arena_grid.gd draws every copy that reaches into the view, top to bottom, over the ground and under everything else. The bandit camp (data/maps/bandit_camp.tres) is mossy grass patches over trampled dirt (assets/Maps/BanditCamp1.png), with dark undergrowth inside the grass (BanditCamp2.png, whose base is the same grass): 64 px tiles in Godot's 12 × 4 "3×3 minimal" blob layout, 32 × 32 tiles at 2x, so the map repeats every 4096 px. Both sheets draw masks 119 and 221 (opposite inner corners) as plain terrain, so those are built from quarters. Over it stand up to 7 camps, centers 1150 px apart so wide open ground lies between them: each is 1 or 2 campfires on the dirt (Campfire1 to 3, 48 px at 2x, 180 px apart), the first at its center, and 4 to 6 tents on dirt or grass (Tent1 to 3 at 3x, 130 px apart) within 320 px. Data validation checks every gate's map (ArenaMap.problems()).
 Permanent progress (saved to user://save.json)
 {
   "version": 2,

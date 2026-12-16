@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="BlobTiles" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/blob_tiles.gd" id="1_blob"]
+[ext_resource type="Texture2D" path="res://assets/Maps/BanditCamp1.png" id="2_sheet"]
+
+[resource]
+script = ExtResource("1_blob")
+texture = ExtResource("2_sheet")
+tile_size = 64
+slot_masks = PackedInt32Array(16, 20, 84, 80, 213, 92, 116, 87, 28, 125, 124, 112, 17, 21, 85, 81, 29, 127, 253, 113, 31, 255, -1, 245, 1, 5, 69, 65, 23, 223, 247, 209, 95, 255, 255, 241, 0, 4, 68, 64, 117, 71, 197, 93, 7, 199, 215, 193)

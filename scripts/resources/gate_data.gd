@@ -26,5 +26,7 @@ extends Resource
 @export var intro_chapter: StringName
 ## Story scene played in the hub after the first clear (once), or empty.
 @export var outro_chapter: StringName
+## The ground the run is played on (data/maps/), or null for the plain grid.
+@export var map: ArenaMap
 ## Gate that must be cleared first, or empty.
 @export var requires: StringName

@@ -72,6 +72,7 @@ func _ready() -> void:
 func use_gate(next: GateData) -> void:
 	gate = next
 	schedule = next.waves
+	grid.use_map(next.map)
 
 
 func _physics_process(delta: float) -> void:
@@ -88,7 +89,7 @@ func start_run() -> void:
 	projectiles.clear()
 	gems.clear()
 	player.reset()
-	camera.position = player.position
+	camera.position = player.position.round()
 	results_panel.hide()
 	messages.clear()
 	_close_upgrade_menu()
@@ -121,7 +122,7 @@ func step(delta: float, clock_scale: float = 1.0) -> void:
 	enemies.step(delta, player.position, allies.positions, projectiles)
 	allies.step(delta, player.position, enemies)
 	projectiles.step(delta)
-	camera.position = player.position
+	camera.position = player.position.round()  # whole pixels keep the map's pixel art unsmoothed
 	# 4. Fire
 	weapons.fire(delta, run_state, player.position, player.facing, enemies, projectiles, allies)
 	# 5. Collide (weapon damage lands here; dead enemies stay until Resolve)
