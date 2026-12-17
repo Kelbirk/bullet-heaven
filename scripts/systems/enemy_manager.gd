@@ -8,7 +8,7 @@ extends Node2D
 ## Projectile hits lower hp during the Collide step, but dead rows stay (and are skipped by
 ## queries) until remove_dead() in the Resolve step.
 ## Behaviors (enemy_behaviors.gd) keep their attack state in rows here; a TANK is never pushed
-## by separation, and an enemy winding up an attack flashes and shows its aim line.
+## by separation, and an enemy winding up an attack flashes.
 ## Types with sprite_frames draw that walk loop facing their goal, each enemy at its own point in
 ## the loop so crowds do not march in step, sorted top to bottom so lower sprites overlap; a type
 ## with an attack animation shows it during a wind-up and the attack after it. A type that is
@@ -21,12 +21,9 @@ const SEPARATION_RATE: float = 30.0
 const COINCIDENT_EPSILON: float = 0.001
 ## Golden angle in radians: spreads the push directions of coincident pairs.
 const COINCIDENT_ANGLE_STEP: float = 2.39996
-## Wind-up look: the body blinks to this color every FLASH_PERIOD seconds, and a line of
-## LINE_WIDTH in LINE_COLOR shows where the dash or shot will go.
+## Wind-up look: the body blinks to this color every FLASH_PERIOD seconds.
 const FLASH_COLOR: Color = Color(1.0, 1.0, 1.0, 1.0)
 const FLASH_PERIOD: float = 0.1
-const LINE_COLOR: Color = Color(1.0, 1.0, 1.0, 0.35)
-const LINE_WIDTH: float = 2.0
 ## A sprite winding up blinks to this brightness instead of FLASH_COLOR.
 const SPRITE_FLASH_MODULATE: Color = Color(2.5, 2.5, 2.5, 1.0)
 ## Seconds between the loop starts of successive uids.
@@ -326,8 +323,6 @@ func _draw() -> void:
 		var data: EnemyData = data_at(i)
 		var flashing: bool = false
 		if state[i] == EnemyBehaviors.State.WIND_UP:
-			var end: Vector2 = positions[i] + aim[i] * EnemyBehaviors.telegraph_length(data)
-			draw_line(positions[i], end, Color(LINE_COLOR, LINE_COLOR.a * alpha), LINE_WIDTH)
 			flashing = posmod(floori(state_left[i] / FLASH_PERIOD), 2) == 0
 		var texture: Texture2D = frame_texture(i)
 		if texture == null:

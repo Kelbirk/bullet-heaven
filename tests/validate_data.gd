@@ -101,6 +101,11 @@ func _check_enemy(t: TestUtils, e: EnemyData, path: String,
 			_check_sprite(t, "%s: the attack animation" % path, e.sprite_frames, e.attack_animation)
 	if e.raised_frames != null:
 		_check_sprite(t, "%s: the raised animation" % path, e.raised_frames, e.raised_animation)
+	t.check(e.burst_count >= 0, "%s: burst_count >= 0" % path)
+	if e.burst_count > 0:
+		t.check(e.behavior == EnemyData.Behavior.CHARGER, "%s: only a CHARGER fires a burst" % path)
+		t.check(e.attack_damage > 0.0 and e.burst_speed > 0.0,
+			"%s: a burst has attack_damage and burst_speed > 0" % path)
 	if e.shot_look != null:
 		_check_look(t, "%s: the shot look" % path, e.shot_look)
 	if e.behavior in [EnemyData.Behavior.CHARGER, EnemyData.Behavior.RANGED]:

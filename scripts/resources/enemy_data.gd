@@ -15,8 +15,13 @@ enum Behavior { CHASE, CHARGER, RANGED, TANK }
 @export var telegraph_time: float = 0.6
 ## CHARGER: dash speed. RANGED: projectile speed.
 @export var attack_speed: float = 300.0
-## RANGED: projectile damage.
+## RANGED: projectile damage. CHARGER: each burst shot's damage.
 @export var attack_damage: float = 5.0
+## CHARGER: hostile shots fired in an even ring when a dash ends (the chief's arrows), the first
+## along the dash; 0 for none. Drawn as shot_look.
+@export var burst_count: int = 0
+## CHARGER: the burst shots' speed in pixels per second.
+@export var burst_speed: float = 220.0
 ## Shown before the reveal, e.g. "Bandit Cutthroat".
 @export var fantasy_name: String
 ## Shown after the reveal.
@@ -52,7 +57,7 @@ enum Behavior { CHASE, CHARGER, RANGED, TANK }
 ## drawn like the walk. Without one the ally is a circle tinted toward the skill's color.
 @export var raised_frames: SpriteFrames
 @export var raised_animation: StringName = &"walk"
-## A RANGED type's shot (the archer's arrow), drawn pointed along its flight. Without one the
+## A RANGED type's shot or a CHARGER's burst shots (arrows), drawn pointed along the flight. Without one the
 ## shot is a circle in color with a white ring.
 @export var shot_look: SpriteLook
 

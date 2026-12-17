@@ -21,6 +21,9 @@ const CHARGE_START: Vector2 = Vector2(90.0, 0.0)
 const CHARGE_DODGE: Vector2 = Vector2(0.0, 100.0)
 const FAR_START: Vector2 = Vector2(300.0, 0.0)
 
+const BURST_COUNT: int = 8
+const BURST_SPEED: float = 240.0
+const BURST_DAMAGE: float = 8.0
 const SHOT_RANGE: float = 200.0
 const SHOT_SPEED: float = 300.0
 const SHOT_DAMAGE: float = 7.0
@@ -41,6 +44,7 @@ func _initialize() -> void:
 	var t := TestUtils.new("behavior")
 	ContentDB.ensure_loaded()
 	_check_charger(t)
+	_check_charger_burst(t)
 	_check_ranged_distance(t)
 	_check_ranged_shot(t)
 	_check_hostile_hits(t)
@@ -119,6 +123,32 @@ func _check_charger(t: TestUtils) -> void:
 		and is_equal_approx(enemies.attack_wait[0], data.attack_cooldown),
 		"after the dash it walks again, on cooldown")
 	enemies.free()
+
+
+func _check_charger_burst(t: TestUtils) -> void:
+	var data: EnemyData = _charger()
+	data.burst_count = BURST_COUNT
+	data.burst_speed = BURST_SPEED
+	data.attack_damage = BURST_DAMAGE
+	var enemies: EnemyManager = EnemyManager.new()
+	var shots: ProjectileManager = ProjectileManager.new()
+	enemies.spawn(data, CHARGE_START)
+	enemies.attack_wait[0] = 0.0
+	enemies.step(TestUtils.STEP, Vector2.ZERO, [], shots)
+	_step_while(enemies, EnemyBehaviors.State.WIND_UP, CHARGE_DODGE, shots)
+	t.check(shots.count() == 0, "a bursting charger fires nothing before its dash ends")
+	_step_while(enemies, EnemyBehaviors.State.ATTACK, CHARGE_DODGE, shots)
+	t.check(shots.count() == BURST_COUNT and shots.hostile_count() == BURST_COUNT,
+		"as the dash ends it fires burst_count hostile shots")
+	var even: bool = shots.count() == BURST_COUNT
+	for n: int in shots.count():
+		var expected: Vector2 = Vector2.LEFT.rotated(TAU * n / BURST_COUNT) * BURST_SPEED
+		even = even and shots.velocities[n].is_equal_approx(expected)
+		even = even and is_equal_approx(shots.damage[n], BURST_DAMAGE)
+		even = even and shots.positions[n] == enemies.positions[0]
+	t.check(even, "the shots leave from where the dash ended in an even ring at burst_speed, the first along the dash, each for attack_damage")
+	enemies.free()
+	shots.free()
 
 
 func _check_ranged_distance(t: TestUtils) -> void:

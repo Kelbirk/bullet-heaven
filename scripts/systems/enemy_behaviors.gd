@@ -4,7 +4,8 @@ extends Object
 ## function here and a new EnemyData.Behavior value.
 ##   CHASE walks straight at its goal.
 ##   CHARGER walks until its goal is within attack_range, stops and flashes for telegraph_time,
-##     then dashes along the line it locked when the wind-up began.
+##     then dashes along the line it locked when the wind-up began; one with a burst_count fires
+##     that many hostile shots in an even ring as the dash ends.
 ##   RANGED holds about attack_range away and fires a telegraphed hostile shot, aimed when the
 ##     wind-up began, so the player can step out of the line.
 ##   TANK chases like CHASE; it differs only in separation (EnemyManager never pushes it).
@@ -24,14 +25,14 @@ const SHOT_RADIUS: float = 5.0
 const SHOT_LIFETIME: float = 3.0
 
 
-## Moves enemy row i for delta seconds toward goal by its behavior; a RANGED enemy's shot is
-## added to shots (skipped when shots is null).
+## Moves enemy row i for delta seconds toward goal by its behavior; a RANGED enemy's shot or a
+## CHARGER's burst is added to shots (skipped when shots is null).
 static func update(m: EnemyManager, i: int, goal: Vector2, delta: float,
 		shots: ProjectileManager) -> void:
 	var data: EnemyData = m.data_at(i)
 	match data.behavior:
 		EnemyData.Behavior.CHARGER:
-			_charger(m, i, data, goal, delta)
+			_charger(m, i, data, goal, delta, shots)
 		EnemyData.Behavior.RANGED:
 			_ranged(m, i, data, goal, delta, shots)
 		_:
@@ -48,14 +49,16 @@ static func dash_time(data: EnemyData) -> float:
 	return data.attack_range * DASH_REACH / data.attack_speed
 
 
-## Length of the line drawn along a wind-up's aim: the dash path, or the shot's reach.
-static func telegraph_length(data: EnemyData) -> float:
-	if data.behavior == EnemyData.Behavior.CHARGER:
-		return data.attack_range * DASH_REACH
-	return data.attack_range * FIRE_REACH
+## Fires data.burst_count hostile shots from pos in an even ring, the first along aim.
+static func burst(pos: Vector2, aim: Vector2, data: EnemyData, shots: ProjectileManager) -> void:
+	for n: int in data.burst_count:
+		var direction: Vector2 = aim.rotated(TAU * n / data.burst_count)
+		shots.spawn(pos, direction * data.burst_speed, data.attack_damage, SHOT_RADIUS,
+			SHOT_LIFETIME, 0, data.color, true, data.shot_look)
 
 
-static func _charger(m: EnemyManager, i: int, data: EnemyData, goal: Vector2, delta: float) -> void:
+static func _charger(m: EnemyManager, i: int, data: EnemyData, goal: Vector2, delta: float,
+		shots: ProjectileManager) -> void:
 	match m.state[i]:
 		State.WIND_UP:
 			m.state_left[i] -= delta
@@ -67,6 +70,8 @@ static func _charger(m: EnemyManager, i: int, data: EnemyData, goal: Vector2, de
 			m.positions[i] += m.aim[i] * data.attack_speed * moving
 			m.state_left[i] -= delta
 			if m.state_left[i] <= 0.0:
+				if shots != null:
+					burst(m.positions[i], m.aim[i], data, shots)
 				_recover(m, i, data)
 		_:
 			m.attack_wait[i] = maxf(0.0, m.attack_wait[i] - delta)

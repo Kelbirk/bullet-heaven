@@ -2,6 +2,14 @@
 
 [ext_resource type="Script" path="res://scripts/resources/enemy_data.gd" id="1_chief"]
 [ext_resource type="SpriteFrames" path="res://data/enemies/sprites/bandit_chief_walk.tres" id="2_sprite"]
+[ext_resource type="Script" path="res://scripts/resources/sprite_look.gd" id="3_look"]
+[ext_resource type="SpriteFrames" path="res://data/enemies/sprites/arrow.tres" id="4_arrow"]
+
+[sub_resource type="Resource" id="Resource_look"]
+script = ExtResource("3_look")
+sprite_frames = ExtResource("4_arrow")
+animation = &"fly"
+scale = 0.8
 
 [resource]
 script = ExtResource("1_chief")
@@ -11,6 +19,9 @@ attack_range = 260.0
 attack_cooldown = 4.0
 telegraph_time = 1.0
 attack_speed = 480.0
+attack_damage = 8.0
+burst_count = 8
+burst_speed = 240.0
 fantasy_name = "[Placeholder] Bandit Chief"
 real_name = "[Placeholder] Thief Gang Leader"
 max_hp = 800.0
@@ -22,3 +33,4 @@ color = Color(0.6, 0.12, 0.1, 1)
 real_color = Color(0.4, 0.4, 0.38, 1)
 sprite_frames = ExtResource("2_sprite")
 attack_animation = &"charge"
+shot_look = SubResource("Resource_look")
