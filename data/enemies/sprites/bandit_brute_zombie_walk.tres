@@ -31,10 +31,6 @@ region = Rect2(512, 256, 256, 256)
 atlas = ExtResource("1_sheet")
 region = Rect2(0, 512, 256, 256)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_r0"]
-atlas = ExtResource("2_rise")
-region = Rect2(0, 0, 256, 256)
-
 [sub_resource type="AtlasTexture" id="AtlasTexture_r1"]
 atlas = ExtResource("2_rise")
 region = Rect2(256, 0, 256, 256)
@@ -62,6 +58,10 @@ region = Rect2(0, 512, 256, 256)
 [sub_resource type="AtlasTexture" id="AtlasTexture_r7"]
 atlas = ExtResource("2_rise")
 region = Rect2(256, 512, 256, 256)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_r8"]
+atlas = ExtResource("2_rise")
+region = Rect2(512, 512, 256, 256)
 
 [resource]
 animations = [{
@@ -93,28 +93,28 @@ animations = [{
 }, {
 "frames": [{
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_r7")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_r6")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_r5")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_r4")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_r3")
+"texture": SubResource("AtlasTexture_r1")
 }, {
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_r2")
 }, {
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_r1")
+"texture": SubResource("AtlasTexture_r3")
 }, {
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_r0")
+"texture": SubResource("AtlasTexture_r4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r6")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r7")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r8")
 }],
 "loop": false,
 "name": &"rise",
