@@ -35,3 +35,12 @@ static func frame_at(ends: PackedFloat32Array, time: float) -> int:
 		if left < ends[i]:
 			return i
 	return ends.size() - 1
+
+
+## The frame shown time seconds into an animation played once, holding its last frame after it
+## ends, for ends from frame_ends(); 0 if ends is empty.
+static func frame_once(ends: PackedFloat32Array, time: float) -> int:
+	for i: int in ends.size():
+		if time < ends[i]:
+			return i
+	return maxi(0, ends.size() - 1)

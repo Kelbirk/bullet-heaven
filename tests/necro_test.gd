@@ -6,7 +6,8 @@ extends SceneTree
 ## at their intervals and die at 0 HP; enemies go for a nearer ally; the skill starts unlocked;
 ## in a run, ally kills count and drop XP, dead allies drop nothing, and a restart clears them.
 ## A type with raised_frames rises walking that loop, facing its goal, each ally at its own point
-## in the loop; one without stays a circle.
+## in the loop; one without stays a circle. One whose loop has a rise animation plays it first,
+## turning to its goal but not moving or hitting, then walks from the loop's first frame.
 ## Also times a step with 150 enemies and a full set of allies.
 ## Run: godot --headless --path . --script tests/necro_test.gd
 
@@ -15,6 +16,8 @@ const TEST_ENEMY_ID: StringName = &"test_enemy"
 const RAISE_ID: StringName = &"raise_dead"
 ## A raised loop for the look check (the bandits' zombie).
 const ZOMBIE_FRAMES_PATH: String = "res://data/enemies/sprites/bandit_zombie_walk.tres"
+## A rise animation name the zombie's frames lack, for the look check without a rise.
+const NO_RISE: StringName = &"no_rise"
 const TOUGH_HP: float = 1000.0
 const WEAK_CONTACT: float = 1.0
 const DEADLY_CONTACT: float = 1000.0
@@ -68,6 +71,7 @@ func _initialize() -> void:
 		_check_fight(t, data, enemy)
 		_check_moves(t, data, enemy)
 		_check_look(t, data, enemy)
+		_check_rise(t, data, enemy)
 		_check_aggro(t, enemy)
 		_check_unlock(t)
 		var game: Game = t.load_game(self)
@@ -226,6 +230,7 @@ func _check_look(t: TestUtils, data: WeaponData, enemy: EnemyData) -> void:
 	allies.free()
 	var zombie: EnemyData = enemy.duplicate() as EnemyData
 	zombie.raised_frames = load(ZOMBIE_FRAMES_PATH) as SpriteFrames
+	zombie.rise_animation = NO_RISE
 	allies = _one_ally(data, zombie, Vector2.ZERO)
 	_corpses(allies, zombie, [NEAR])
 	allies.raise(data, Vector2.ZERO)
@@ -233,6 +238,39 @@ func _check_look(t: TestUtils, data: WeaponData, enemy: EnemyData) -> void:
 	t.check(allies.frame_texture(0) == zombie.raised_frames.get_frame_texture(zombie.raised_animation, 0),
 		"a type with raised_frames rises walking that loop")
 	t.check(allies.anim_phase[0] != allies.anim_phase[1], "each ally starts at its own point in the loop")
+	allies.free()
+
+
+func _check_rise(t: TestUtils, data: WeaponData, enemy: EnemyData) -> void:
+	var tough: EnemyData = enemy.duplicate() as EnemyData
+	tough.max_hp = TOUGH_HP
+	tough.contact_damage = WEAK_CONTACT
+	var zombie: EnemyData = enemy.duplicate() as EnemyData
+	zombie.raised_frames = load(ZOMBIE_FRAMES_PATH) as SpriteFrames
+	var rise: float = zombie.rise_time()
+	t.check(rise > 0.0, "the bandits' zombie has a rise animation")
+	var allies: AllyManager = _one_ally(data, zombie, Vector2.ZERO)
+	var frames: SpriteFrames = zombie.raised_frames
+	t.check(allies.frame_texture(0) == frames.get_frame_texture(zombie.rise_animation, 0),
+		"a zombie rises from its rise animation's first frame")
+	var enemies: EnemyManager = EnemyManager.new()
+	enemies.spawn(tough, -ENEMY_AWAY)
+	allies.step(rise * 0.5, Vector2.ZERO, enemies)
+	t.check(allies.positions[0] == Vector2.ZERO, "a rising ally does not move")
+	t.check(allies.facing_left[0] == 1, "a rising ally turns to its goal")
+	enemies.positions[0] = Vector2(-zombie.radius, 0.0)
+	allies.fight(enemies)
+	t.check_near(enemies.hp[0], TOUGH_HP, TOLERANCE, "a rising ally does not hit")
+	t.check_near(allies.hp[0], zombie.max_hp - WEAK_CONTACT, TOLERANCE, "a rising ally can be hurt")
+	var last: int = frames.get_frame_count(zombie.rise_animation) - 1
+	t.check(zombie.rise_texture(rise * 2.0) == frames.get_frame_texture(zombie.rise_animation, last),
+		"the rise holds its last frame")
+	allies.step(rise * 0.5 + PAST, Vector2.ZERO, enemies)
+	t.check(allies.frame_texture(0) == frames.get_frame_texture(zombie.raised_animation, 0),
+		"after the rise the ally walks from its loop's first frame")
+	allies.fight(enemies)
+	t.check_near(enemies.hp[0], TOUGH_HP - data.damage, TOLERANCE, "after the rise the ally hits")
+	enemies.free()
 	allies.free()
 
 

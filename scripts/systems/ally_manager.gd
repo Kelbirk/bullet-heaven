@@ -7,7 +7,10 @@ extends Node2D
 ## the skill's damage, chases the nearest enemy (or follows the player when there is none) and
 ## fades after the skill's lifetime. Enemies hit allies on contact; a dead ally drops nothing.
 ## A type with raised_frames (the bandits' zombies) is drawn as that loop instead, like an enemy's
-## walk: facing its goal, each ally at its own point in the loop, sorted top to bottom.
+## walk: facing its goal, each ally at its own point in the loop, sorted top to bottom. If the
+## loop's SpriteFrames also has the type's rise_animation, the ally first plays that once where its
+## corpse lay, turning to face its goal but not moving or hitting (it can still be hurt), then
+## walks from the loop's first frame.
 
 ## Seconds a corpse can still be raised, and the most kept (the oldest goes first).
 const CORPSE_LIFETIME: float = 4.0
@@ -45,6 +48,8 @@ var colors: PackedColorArray = []
 var ring_colors: PackedColorArray = []
 ## 1 when the row's sprite is mirrored to face left.
 var facing_left: PackedByteArray = []
+## Seconds of the row's rise animation still to play; 0 once it walks.
+var rise_left: PackedFloat32Array = []
 ## Seconds the row's raised loop is offset by, so allies do not shamble in step.
 var anim_phase: PackedFloat32Array = []
 ## Seconds of raised animation so far; step() moves it on.
@@ -77,6 +82,7 @@ func clear() -> void:
 	colors.clear()
 	ring_colors.clear()
 	facing_left.clear()
+	rise_left.clear()
 	anim_phase.clear()
 	corpse_types.clear()
 	corpse_positions.clear()
@@ -116,7 +122,11 @@ func raise(data: WeaponData, origin: Vector2) -> bool:
 		colors.append(type.color.lerp(data.color, TINT_WEIGHT))
 		ring_colors.append(data.color)
 		facing_left.append(0)
-		anim_phase.append(_raised * EnemyManager.ANIM_PHASE_STEP)
+		var rise: float = type.rise_time()
+		rise_left.append(rise)
+		# A riser walks from the loop's first frame, where its rise ends; allies raised at
+		# different times are out of step already.
+		anim_phase.append(-(anim_time + rise) if rise > 0.0 else _raised * EnemyManager.ANIM_PHASE_STEP)
 		_raised += 1
 		_remove_corpse(c)
 		return true
@@ -131,7 +141,9 @@ func step(delta: float, player_pos: Vector2, enemies: EnemyManager) -> void:
 		life_left[i] -= delta
 		attack_wait[i] = maxf(0.0, attack_wait[i] - delta)
 		invuln_left[i] = maxf(0.0, invuln_left[i] - delta)
-		var speed: float = types[i].speed * delta
+		var rising: bool = rise_left[i] > 0.0
+		rise_left[i] = maxf(0.0, rise_left[i] - delta)
+		var speed: float = 0.0 if rising else types[i].speed * delta
 		var target: int = enemies.nearest(positions[i], INF)
 		if target < 0:
 			var home: Vector2 = player_pos + (positions[i] - player_pos).limit_length(FOLLOW_DISTANCE)
@@ -140,6 +152,8 @@ func step(delta: float, player_pos: Vector2, enemies: EnemyManager) -> void:
 			continue
 		var goal: Vector2 = enemies.positions[target]
 		_face(i, goal)
+		if rising:
+			continue
 		var hold: float = (types[i].radius + enemies.data_at(target).radius) * HOLD_FRACTION
 		var offset: Vector2 = positions[i] - goal
 		if offset.length() > hold:
@@ -150,13 +164,13 @@ func step(delta: float, player_pos: Vector2, enemies: EnemyManager) -> void:
 			_remove_corpse(c)
 
 
-## Collide step: each ally that is ready hits the nearest living enemy it touches, then takes
+## Collide step: each ally that is ready, and done rising, hits the nearest living enemy it touches, then takes
 ## the contact damage of every living enemy touching it unless it was hurt too recently.
 ## Nothing is removed here (see remove_dead()).
 func fight(enemies: EnemyManager) -> void:
 	for i: int in count():
 		var radius: float = types[i].radius
-		if attack_wait[i] <= 0.0:
+		if attack_wait[i] <= 0.0 and rise_left[i] <= 0.0:
 			var target: int = _touching_enemy(i, enemies)
 			if target >= 0:
 				enemies.damage(target, damage[i])
@@ -204,6 +218,7 @@ func remove(index: int) -> void:
 	colors[index] = colors[last]
 	ring_colors[index] = ring_colors[last]
 	facing_left[index] = facing_left[last]
+	rise_left[index] = rise_left[last]
 	anim_phase[index] = anim_phase[last]
 	types.resize(last)
 	positions.resize(last)
@@ -215,11 +230,15 @@ func remove(index: int) -> void:
 	colors.resize(last)
 	ring_colors.resize(last)
 	facing_left.resize(last)
+	rise_left.resize(last)
 	anim_phase.resize(last)
 
 
-## The raised loop's current frame for ally i, or null if its type has none (drawn as a circle).
+## Ally i's current frame: its rise while rising, then its raised loop; null if its type has no
+## raised loop (drawn as a circle).
 func frame_texture(i: int) -> Texture2D:
+	if rise_left[i] > 0.0:
+		return types[i].rise_texture(types[i].rise_time() - rise_left[i])
 	return types[i].raised_texture(anim_time + anim_phase[i])
 
 

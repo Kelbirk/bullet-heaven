@@ -57,14 +57,18 @@ enum Behavior { CHASE, CHARGER, RANGED, TANK }
 ## drawn like the walk. Without one the ally is a circle tinted toward the skill's color.
 @export var raised_frames: SpriteFrames
 @export var raised_animation: StringName = &"walk"
+## Played once in raised_frames as the ally rises, if raised_frames has it; the ally holds still
+## and does not hit until it ends, then walks from the first frame of its raised loop.
+@export var rise_animation: StringName = &"rise"
 ## A RANGED type's shot or a CHARGER's burst shots (arrows), drawn pointed along the flight. Without one the
 ## shot is a circle in color with a white ring.
 @export var shot_look: SpriteLook
 
-## SpriteLoop.frame_ends() of the walk, attack and raised loops, worked out on first use.
+## SpriteLoop.frame_ends() of the walk, attack, raised and rise animations, worked out on first use.
 var _walk_ends: PackedFloat32Array = []
 var _attack_ends: PackedFloat32Array = []
 var _raised_ends: PackedFloat32Array = []
+var _rise_ends: PackedFloat32Array = []
 var _ends_ready: bool = false
 
 
@@ -77,6 +81,21 @@ func frame_texture(time: float, attacking: bool) -> Texture2D:
 	if attacking and not _attack_ends.is_empty():
 		return sprite_frames.get_frame_texture(attack_animation, SpriteLoop.frame_at(_attack_ends, time))
 	return sprite_frames.get_frame_texture(animation, SpriteLoop.frame_at(_walk_ends, time))
+
+
+## Seconds the rise animation lasts: 0 without a raised loop or a playable rise_animation.
+func rise_time() -> float:
+	_ready_ends()
+	if _raised_ends.is_empty() or _rise_ends.is_empty():
+		return 0.0
+	return _rise_ends[_rise_ends.size() - 1]
+
+
+## The rise animation's frame time seconds in (its last frame from then on), or null without one.
+func rise_texture(time: float) -> Texture2D:
+	if rise_time() <= 0.0:
+		return null
+	return raised_frames.get_frame_texture(rise_animation, SpriteLoop.frame_once(_rise_ends, time))
 
 
 ## The raised loop's frame time seconds in, or null without raised_frames or a playable loop.
@@ -93,4 +112,5 @@ func _ready_ends() -> void:
 	_walk_ends = SpriteLoop.frame_ends(sprite_frames, animation)
 	_attack_ends = SpriteLoop.frame_ends(sprite_frames, attack_animation)
 	_raised_ends = SpriteLoop.frame_ends(raised_frames, raised_animation)
+	_rise_ends = SpriteLoop.frame_ends(raised_frames, rise_animation)
 	_ends_ready = true
