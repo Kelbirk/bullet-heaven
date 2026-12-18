@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UpgradeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_data.gd" id="1_upg01"]
+
+[resource]
+script = ExtResource("1_upg01")
+id = &"hammer_area"
+display_name = "[Placeholder] Heaven's Hammer: Quake"
+description = "+15 blast radius"
+target = &"heavens_hammer"
+stat = &"area"
+op = 0
+amount = 15.0
+max_stacks = 4
+weight = 0.8

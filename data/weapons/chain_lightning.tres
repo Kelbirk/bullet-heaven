@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/weapon_data.gd" id="1_wpn01"]
+[ext_resource type="Script" path="res://scripts/resources/sprite_look.gd" id="8_look"]
+[ext_resource type="SpriteFrames" path="res://data/weapons/sprites/electric_bolt.tres" id="9_frames"]
+
+[sub_resource type="Resource" id="Resource_look"]
+script = ExtResource("8_look")
+sprite_frames = ExtResource("9_frames")
+animation = &"crackle"
+scale = 0.8
+
+[resource]
+script = ExtResource("1_wpn01")
+id = &"chain_lightning"
+fantasy_name = "[Placeholder] Chain Lightning"
+real_name = "[Placeholder] Arc Discharger"
+kind = 4
+damage = 7.0
+cooldown = 1.8
+count = 4
+lifetime = 0.3
+radius = 2.0
+reach = 180.0
+color = Color(0.55, 1, 0.9, 1)
+starts_unlocked = true
+look = SubResource("Resource_look")

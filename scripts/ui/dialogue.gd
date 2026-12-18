@@ -18,6 +18,8 @@ const PANEL_MIN_SIZE: Vector2 = Vector2(760.0, 240.0)
 const PORTRAIT_SIZE: Vector2 = Vector2(120.0, 120.0)
 const TEXT_MIN_WIDTH: float = 560.0
 const SEPARATION: int = 16
+## The box's look in the project theme (data/ui/theme.tres): the wide panel.
+const WIDE_PANEL: StringName = &"WidePanel"
 
 ## The scene playing, or empty.
 var scene_id: StringName = &""
@@ -132,6 +134,7 @@ func _build() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.add_child(center)
 	var panel: PanelContainer = PanelContainer.new()
+	panel.theme_type_variation = WIDE_PANEL
 	panel.custom_minimum_size = PANEL_MIN_SIZE
 	center.add_child(panel)
 	var columns: HBoxContainer = HBoxContainer.new()

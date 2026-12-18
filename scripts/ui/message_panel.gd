@@ -12,6 +12,8 @@ const LAYER: int = 3
 const SEPARATION: int = 8
 const MESSAGE_MIN_WIDTH: float = 280.0
 const LINE_FORMAT: String = "%s  %s"
+## Each message's look in the project theme (data/ui/theme.tres): the teal System bar.
+const MESSAGE_STYLE: StringName = &"SystemMessage"
 
 var queue: SystemMessages = SystemMessages.new()
 var rows: VBoxContainer
@@ -58,6 +60,7 @@ func refresh() -> void:
 	var hint: String = SystemMessages.text(&"dismiss_hint", { "key": key_name })
 	for message: String in queue.shown():
 		var box: PanelContainer = PanelContainer.new()
+		box.theme_type_variation = MESSAGE_STYLE
 		box.custom_minimum_size.x = MESSAGE_MIN_WIDTH
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var label: Label = Label.new()

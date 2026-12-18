@@ -109,8 +109,8 @@ func step(delta: float, clock_scale: float = 1.0) -> void:
 	var clock_delta: float = delta * clock_scale
 	run_state.run_time += clock_delta
 	run_state.frame += 1
-	# 1. Input
-	player.read_input(run_state.move_speed)
+	# 1. Input (a dash, if one is under way, moves the player instead)
+	player.read_input(run_state.move_speed, true, delta)
 	# 2. Spawn (the boss once the gate's duration is up; the waves go on by their own times)
 	if not run_state.boss_spawned and run_state.run_time >= gate.duration:
 		_spawn_boss()
@@ -129,8 +129,10 @@ func step(delta: float, clock_scale: float = 1.0) -> void:
 	weapons.strike(run_state, player.position, enemies)
 	projectiles.collide(enemies)
 	allies.fight(enemies)
-	var contact: float = enemies.touching_damage(player.position, Player.RADIUS)
-	contact += projectiles.collide_hostile(player.position, Player.RADIUS, allies)
+	# A dashing player is not hit: enemies pass through and hostile shots fly on.
+	var dodging: bool = player.is_dashing()
+	var contact: float = 0.0 if dodging else enemies.touching_damage(player.position, Player.RADIUS)
+	contact += projectiles.collide_hostile(player.position, Player.RADIUS, allies, dodging)
 	# 6. Resolve (kills first, so a run that ends this step reports them)
 	run_state.kills += enemies.remove_dead()
 	allies.add_corpses(enemies, run_state.boss_uid)

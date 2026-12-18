@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UpgradeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_data.gd" id="1_upg01"]
+
+[resource]
+script = ExtResource("1_upg01")
+id = &"chain_count"
+display_name = "[Placeholder] Chain Lightning: Fork"
+description = "+1 enemy struck"
+target = &"chain_lightning"
+stat = &"count"
+op = 0
+amount = 1.0
+max_stacks = 4
+weight = 0.8

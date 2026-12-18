@@ -118,14 +118,16 @@ func collide(enemies: EnemyManager) -> void:
 
 ## Collide step for hostile shots: each one that overlaps the player's circle is spent and its
 ## damage counted; else one that overlaps a living ally hurts that ally and is spent. Returns
-## the damage that reached the player (RunState.take_damage() decides whether it lands).
-func collide_hostile(player_pos: Vector2, player_radius: float, allies: AllyManager) -> float:
+## the damage that reached the player (RunState.take_damage() decides whether it lands). While
+## the player is dodging (dashing), shots pass over them and only allies can be hit.
+func collide_hostile(player_pos: Vector2, player_radius: float, allies: AllyManager,
+		dodging: bool = false) -> float:
 	var total: float = 0.0
 	for p: int in range(count() - 1, -1, -1):
 		if hostile[p] == 0:
 			continue
 		var reach: float = radius[p] + player_radius
-		if positions[p].distance_squared_to(player_pos) < reach * reach:
+		if not dodging and positions[p].distance_squared_to(player_pos) < reach * reach:
 			total += damage[p]
 			remove(p)
 			continue

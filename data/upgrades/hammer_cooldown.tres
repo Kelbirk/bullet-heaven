@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="UpgradeData" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/upgrade_data.gd" id="1_upg01"]
+
+[resource]
+script = ExtResource("1_upg01")
+id = &"hammer_cooldown"
+display_name = "[Placeholder] Heaven's Hammer: Fervor"
+description = "10% shorter cooldown"
+target = &"heavens_hammer"
+stat = &"cooldown"
+op = 1
+amount = 0.9
+max_stacks = 4
+weight = 1.0

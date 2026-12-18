@@ -31,6 +31,8 @@ const BASE_XP_GAIN: float = 1.0
 const NO_BOSS: int = -1
 ## Fixed seed for upgrade offers, so runs (and tests) repeat exactly.
 const UPGRADE_SEED: int = 1
+## Fixed seed for where STRIKE weapons land, so runs (and tests) repeat exactly.
+const STRIKE_SEED: int = 1
 ## Base value of every player stat an upgrade can target (StatCalc.PLAYER_STATS).
 const PLAYER_BASES: Dictionary[StringName, float] = {
 	&"move_speed": BASE_MOVE_SPEED, &"max_hp": BASE_MAX_HP, &"regen": BASE_REGEN,
@@ -63,6 +65,21 @@ var orbit_rehit: Array[Dictionary] = []
 var pulse_show_left: PackedFloat32Array = []
 ## PULSE: weapon slots that went off in this step's Fire step; their damage lands in Collide.
 var pulses_due: PackedInt32Array = []
+## CHAIN: the last bolt's points (the player's position, then each enemy struck) and the
+## seconds it still shows; parallel to weapons.
+var chain_points: Array[PackedVector2Array] = []
+var chain_show_left: PackedFloat32Array = []
+## CHAIN: weapon slots that cast in this step's Fire step; their bolts strike in Collide.
+var chains_due: PackedInt32Array = []
+## STRIKE: one row per strike on screen: where it lands, seconds since it appeared, and the
+## slot of the weapon that cast it.
+var strike_positions: PackedVector2Array = []
+var strike_ages: PackedFloat32Array = []
+var strike_slots: PackedInt32Array = []
+## STRIKE: rows that landed in this step's Fire step; their damage lands in Collide.
+var strikes_due: PackedInt32Array = []
+## Picks the enemies STRIKE weapons fall on.
+var strike_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## Each owned weapon's effective stats (a copy of its WeaponData with upgrades applied),
 ## rebuilt by refresh_stats() whenever an upgrade is picked.
 var weapon_stats: Dictionary[StringName, WeaponData] = {}
@@ -110,6 +127,7 @@ func _init(permanent_stats: Dictionary[StringName, int] = {},
 	unlocked_skills = skills.duplicate()
 	ContentDB.ensure_loaded()
 	upgrade_rng.seed = UPGRADE_SEED
+	strike_rng.seed = STRIKE_SEED
 	add_weapon(START_WEAPON_ID)
 
 
@@ -120,6 +138,8 @@ func add_weapon(id: StringName) -> void:
 	orbit_angles.append(0.0)
 	orbit_rehit.append({})
 	pulse_show_left.append(0.0)
+	chain_points.append(PackedVector2Array())
+	chain_show_left.append(0.0)
 	refresh_stats()
 
 
@@ -131,6 +151,13 @@ func remove_all_weapons() -> void:
 	orbit_rehit.clear()
 	pulse_show_left.clear()
 	pulses_due.clear()
+	chain_points.clear()
+	chain_show_left.clear()
+	chains_due.clear()
+	strike_positions.clear()
+	strike_ages.clear()
+	strike_slots.clear()
+	strikes_due.clear()
 	weapon_stats.clear()
 
 

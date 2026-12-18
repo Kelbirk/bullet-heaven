@@ -164,6 +164,7 @@ res://  (the repository root)
     gates/          one .tres per gate (rank, waves, boss, rewards); shown in the hub
     maps/           one ArenaMap .tres per gate ground and the BlobTiles sheets they use (bandit_camp.tres, bandit_camp_tiles.tres, bandit_camp_moss_tiles.tres)
     hub/            hub_layout.tres (M11: bounds, gate and character placement; tile map, props, floors and walls), hub1_tiles.tres, brazier.tres, gate_portal.tres
+    ui/             theme.tres (the project theme, from assets/UI 2x.png)
     story/          characters.json, chapter_01.json, chapter_02.json, ...,
                     story_config.json (start_scene), system_messages.json (message templates)
   scripts/
@@ -182,7 +183,7 @@ res://  (the repository root)
                     pause_menu.gd, results_panel.gd, message_panel.gd, title_panel.gd,
                     hub_world.gd, hub_map.gd, gate_panel.gd, status_panel.gd, hub_menu.gd (M11)
   scenes/           the six scenes above
-  tests/            smoke_test.gd, story_test.gd, hub_test.gd (M11), weapon_kinds_test.gd (M12), necro_test.gd (M12b), behavior_test.gd and gate_run_test.gd (M13), arena_map_test.gd,
+  tests/            smoke_test.gd, story_test.gd, hub_test.gd (M11), weapon_kinds_test.gd (M12), necro_test.gd (M12b), behavior_test.gd and gate_run_test.gd (M13), arena_map_test.gd, strike_weapons_test.gd, dash_test.gd,
                     validate_data.gd, bench.gd,
                     test_utils.gd, run_all.sh
     data/           test_gate.tres, test_gate_locked.tres, test_boss.tres, test_enemy.tres, ...
@@ -200,7 +201,7 @@ Data format
 All content is defined as Godot Resource files, so adding a weapon, enemy, or upgrade means adding one .tres file and touching no code. Four resource classes define a run, and gates, story chapters, and saves add the formats below. The numbers in the examples are starting values to tune, not requirements.
 # scripts/resources/weapon_data.gd
 class_name WeaponData extends Resource
-enum Kind { PROJECTILE, ORBIT, PULSE, RAISE }
+enum Kind { PROJECTILE, ORBIT, PULSE, RAISE, CHAIN, STRIKE }
 @export var id: StringName
 @export var fantasy_name: String       # the skill's name before the reveal
 @export var real_name: String          # the implant function it really is
@@ -212,13 +213,15 @@ enum Kind { PROJECTILE, ORBIT, PULSE, RAISE }
 @export var speed: float = 300.0       # PROJECTILE: px/s. ORBIT: degrees/s.
 @export var lifetime: float = 1.5      # PROJECTILE: seconds alive. PULSE: seconds the effect shows.
 @export var radius: float = 6.0        # size of one projectile or orbiting body
-@export var area: float = 0.0          # ORBIT: orbit distance. PULSE: blast radius. Scaled by Intellect.
+@export var area: float = 0.0          # ORBIT: orbit distance. PULSE, STRIKE: blast radius. Scaled by Intellect.
+@export var reach: float = 0.0         # CHAIN: reach to the first enemy and each jump. STRIKE: how far a target may be.
 @export var pierce: int = 0            # extra enemies a shot passes through
 @export var color: Color = Color.WHITE
 @export var starts_unlocked: bool = false   # unlocked in every save without a gate (M12b)
 @export var look: SpriteLook                # drawn in place of the circles, or null
 PROJECTILE weapons aim at the nearest enemy; with no enemy in range they fire in the player's facing direction. ORBIT weapons (from M12) keep count bodies circling the player at area px, turning speed degrees/s; a body damages an enemy it overlaps, and the same weapon hits that enemy again only after cooldown. PULSE weapons (from M12) go off every cooldown, damaging every enemy whose body reaches within area px, and the blast shows for lifetime. Orbit angles, re-hit timers and pulse timers live in RunState; orbit and pulse damage lands in the Collide step, and weapon_fx.gd draws both in one _draw().
 A SpriteLook (scripts/resources/sprite_look.gd: sprite_frames, animation, scale times SpriteLoop.ART_SCALE, heading_deg the way the art points, turns) replaces a circle with art. A shot's look points along its flight and its animation starts when it is fired; a looping animation repeats, one that does not loop plays once and holds its last frame. magic_bolt fires a wind slash (data/weapons/sprites/wind_slash.tres over assets/Attack/Wind Slash.png: frames 0 to 6 of assets/Attack/frame_*.png with the dust removed, played once over the shot's flight). orbit_blades' bodies are scimitars (scimitar.tres over assets/A_beautiful_detailed_scimitar.png, tip up-right so heading_deg −45), each pointed along its path. arcane_pulse is a wind blast: a cloud of six tornadoes (wind_tornado.tres over assets/Attack/Wind Attack.png, the 9 frames of Wind Attack.gif side by side; turns false) thrown out from the player, sized from the blast radius rather than the look's scale so the cloud grows from 30% of it to exactly fill it (and keeps matching as area upgrades and Intellect grow it), easing out and swirling as it goes and fading at the end, over a fainter fill and ring; its lifetime (1 s) only sets how long that shows. RAISE weapons (from M12b) raise the dead as allies: see "Raised allies" below.
+CHAIN weapons, every cooldown, send a bolt to the nearest living enemy within reach of the player, then on to the nearest living enemy within reach of the last one struck that it has not struck, until count are struck; it shows for lifetime. STRIKE weapons, every cooldown, drop count strikes on different living enemies picked at random (RunState.strike_rng, fixed seed) within reach; each lands lifetime later on the spot its enemy stood, hitting every enemy whose body reaches within area of it. With no enemy in reach both wait, ready, like RAISE. Chain and strike damage lands in the Collide step; strikes are rows in RunState (position, age, weapon slot) and weapon_fx.gd draws bolts and strikes with orbits and pulses. chain_lightning's look (data/weapons/sprites/electric_bolt.tres over assets/Electric Bolt.png, 7 frames of 256 px looping) is stretched along each leg of the bolt, each leg a little ahead in the loop. heavens_hammer's look (hammer.tres over assets/Hammer.png, 4 frames of 128 px: appear, swing, impact, aftermath) is sized from the blast (its frame 1.1 times the blast's diameter) with the crater on the spot; a SpriteLook's impact_frame (2) marks the frame where a strike lands, the frames before it are fitted to the weapon's lifetime and the rest play at their own pace after, fading at the end. Both start unlocked (starts_unlocked) until a gate rewards them, with unlock, damage, count and reach or area and cooldown cards.
 Raised allies (M12b). Every enemy that dies, except the gate boss, leaves a corpse for 4 seconds (ally_manager.gd, at most 64). A RAISE weapon, every cooldown, raises the newest corpse within area px of the player while fewer than count allies are alive; with nothing to raise it waits, ready, without banking casts. An ally keeps its enemy type's HP, speed and size. A type with raised_frames walks that loop once raised (the thug, cutthroat and archer as the bandit zombie, the brute as the brute zombie), drawn like an enemy's walk: half size, facing its goal, each ally at its own point in the loop, sorted top to bottom. If those raised_frames also have the type's rise_animation (default "rise": the bandit zombie's is assets/Maps/BanditRise.png's 7 frames played backwards, so it ends on its walk's first frame, which is the sheet's first cell; the brute zombie's is assets/Maps/BruteRise.png's cells 2 to 9 in order, its first cell, the walk's first frame, left out; both at 10 fps), the ally first plays it once where the corpse lay: it turns to face its goal and can be hurt, but does not move or hit until the rise ends (it counts against its lifetime), then walks from the loop's first frame. Any other type is a circle tinted toward the skill's color with a ring in that color. It hits for the skill's damage at the time it rose, and fades after lifetime seconds. It walks to the nearest enemy and stops in contact, or back to the player when no enemy is alive. In contact, an ally hits the nearest enemy every 0.5 s and takes the touching enemies' contact damage with 0.5 s of invulnerability, like the player. Enemies go for whichever is nearer, the player or an ally. An ally's kill counts and drops XP; a dead ally drops nothing. Allies and corpses are rows in ally_manager.gd, drawn in one _draw() under the enemies. Hostile shots (M13) hit allies too.
 # scripts/resources/enemy_data.gd
 class_name EnemyData extends Resource
@@ -331,6 +334,7 @@ The hub is a walkable area like a gate run: the same player scene, move speed, c
 • The pause action (Esc, gamepad Start) closes an open status window, gate panel or hub menu, skips a playing scene, and while walking opens the hub menu: a centered panel with Resume, Return to Title (the title panel again, over the hub) and Quit Game. Nothing pauses the tree in the hub; it only stops movement.
 • Movement stops while the dialogue box, the status window, the gate panel, the hub menu or the title panel is open. System messages stay in the middle of the screen.
 • New input actions: interact (E, gamepad A) and status (Tab, gamepad Back).
+• In a gate run only, dash (Space, gamepad B): see "Dash" under Game loop and systems.
 • hub.gd exposes step(delta), like game.gd, so tests move the player directly. hub_world.gd draws the floor, gates and characters in one _draw() and finds the nearest thing in interact range.
 Layout is data, not code: data/hub/hub_layout.tres is a HubLayout resource.
 # scripts/resources/hub_layout.gd
@@ -394,7 +398,7 @@ Rules for data
 • A new weapon kind or a new enemy behavior (new behavior, not new numbers) are the only content changes that need new code.
 Game loop and systems
 Each frame runs the same fixed sequence, owned by game.gd, so systems never depend on node order in the scene tree. game.gd exposes step(delta: float, clock_scale: float = 1.0) and calls it from _physics_process (60 Hz). For playtesting, the project setting game/debug/clock_scale (default 1; set to 3 while testing) makes play advance the run clock and the wave schedule that many times faster, so a 10-minute gate reaches its boss in 3:20; movement, attacks, cooldowns and invulnerability keep real time. Tests call step() without it and always run at 1. Tests call step() directly with a fixed delta and scripted input, so runs are repeatable.
-1.  Input: the player node reads movement and sets its velocity.
+1.  Input: the player node reads movement and sets its velocity, or carries on a dash.
 2.  Spawn: spawner.gd reads the wave schedule for the current run time and asks enemy_manager.gd to add enemies just outside the camera view.
 3.  Move: enemy_manager.gd steps every enemy by its behavior, toward the player or a nearer ally, with light separation between enemies using the spatial hash so they do not stack on one point. ally_manager.gd steps allies and ages corpses. projectile_manager.gd steps every projectile along its velocity.
 4.  Fire: weapon_system.gd ticks each owned weapon's cooldown and asks the projectile manager for new shots.
@@ -403,6 +407,8 @@ Each frame runs the same fixed sequence, owned by game.gd, so systems never depe
 7.  Collect: xp_manager.gd pulls gems within the magnet radius toward the player and adds XP on pickup. At most 400 gems exist; past that, new XP is added to the nearest existing gem.
 8.  Level-up: when XP reaches the threshold, pause the tree and open the upgrade menu. If several levels are gained at once, the menu opens once per pending level, one after another.
 9.  Render: managers draw all entities with batched rendering (see Core architecture).
+Dash. A fresh press of dash (holding it dashes once) sends the hero along their movement, or their facing when still, without steering. The Dash animation (assets/Dash.png, 9 frames of 256 px, in player.tscn; the art faces right like the walk) plays forward over 0.25 s as they lunge and backward over 0.2 s as they recover, and their speed follows the frame shown, from still at the first frame to 1100 px/s at the last, about 250 px in all. While dashing, contact damage and hostile shots do not touch them (shots fly on). Another dash waits 1.2 s from the last one's start. The numbers are named constants in player.gd; the hub does not dash.
+UI theme. The project theme (gui/theme/custom = data/ui/theme.tres) skins every Control from assets/UI.png, pixel art at 4x, drawn at 2x from assets/UI 2x.png (a nearest-neighbour half-size copy; regenerate it if UI.png changes): the large panel for PanelContainer and Panel, the four bars for Button (plain normal, mint hover, shaded pressed, dimmed disabled, a teal outline for focus) and for the XP bar's frame (filled teal inside its border), the wide panel as the WidePanel variation (the dialogue box) and the teal bar as the SystemMessage variation (System messages).
 Defaults to tune
 • XP needed for the next in-run level is 5 + 4 × level. Runs start at Lv.1, so the first level-up costs 9 XP. In-run levels reset every run, while permanent stats do not.
 • Stronger enemies drop gems worth more (thug 1, cutthroat and archer 3, brute 8, chief 50 XP), and a gem's look shows its worth: bigger and a different color at each tier (green from 1, cyan from 3, blue from 8, gold from 25; the tiers are constants in xp_manager.gd).
@@ -472,7 +478,7 @@ Data validation (tests/validate_data.gd; covers data/ and tests/data/)
 • Every enemy_id in a gate's waves, and every gate boss_id, exists in data/enemies/.
 • Every upgrade target is a known weapon id or player, and every stat exists on its target (for player, one of the listed player stats). Every grants_weapon is a known weapon id.
 • Every scene id is unique across chapter files, and story_config.json's start_scene exists.
-• No resource has a zero or negative cooldown, speed, or HP. Every ORBIT and PULSE weapon has an area above 0.
+• No resource has a zero or negative cooldown, speed, or HP. Every ORBIT, PULSE, RAISE and STRIKE weapon has an area above 0, and every CHAIN and STRIKE weapon a reach above 0.
 • Every gate's intro_chapter, outro_chapter, loss_chapter, and requires ids exist, and the requires chain has no cycle.
 • Every chapter's speaker ids exist in characters.json, every scene has at least one line, and every character has a display_name and a valid color.
 • From M11: every campaign gate is placed in the hub layout exactly once, every hub character and scene id exists, everything sits inside the bounds, and nothing overlaps.

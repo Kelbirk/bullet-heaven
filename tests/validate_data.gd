@@ -133,8 +133,10 @@ func _check_weapon(t: TestUtils, w: WeaponData, path: String,
 	t.check(w.radius > 0.0, "%s: radius > 0" % path)
 	t.check(w.count >= 1, "%s: count >= 1" % path)
 	t.check(w.pierce >= 0, "%s: pierce >= 0" % path)
-	t.check(w.kind == WeaponData.Kind.PROJECTILE or w.area > 0.0,
-		"%s: an ORBIT, PULSE or RAISE weapon has area > 0" % path)
+	t.check(w.kind in [WeaponData.Kind.PROJECTILE, WeaponData.Kind.CHAIN] or w.area > 0.0,
+		"%s: an ORBIT, PULSE, RAISE or STRIKE weapon has area > 0" % path)
+	t.check(w.kind not in [WeaponData.Kind.CHAIN, WeaponData.Kind.STRIKE] or w.reach > 0.0,
+		"%s: a CHAIN or STRIKE weapon has reach > 0" % path)
 	if w.look != null:
 		_check_look(t, "%s: the look" % path, w.look)
 

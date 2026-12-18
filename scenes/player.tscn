@@ -7,6 +7,7 @@
 [ext_resource type="Texture2D" uid="uid://duap00rcu68yx" path="res://assets/Hero Idle.png" id="5_fjrip"]
 [ext_resource type="Texture2D" uid="uid://btwf022f3lb3b" path="res://assets/Walking 1.png" id="5_smehm"]
 [ext_resource type="Texture2D" uid="uid://dwootfmc4b2b5" path="res://assets/Walking 2.png" id="6_ur7pv"]
+[ext_resource type="Texture2D" uid="uid://dvwks2r4o8apa" path="res://assets/Dash.png" id="7_dash"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_yc10j"]
 atlas = ExtResource("3_tuyoq")
@@ -112,8 +113,76 @@ region = Rect2(0, 512, 256, 256)
 atlas = ExtResource("6_ur7pv")
 region = Rect2(256, 512, 256, 256)
 
+[sub_resource type="AtlasTexture" id="AtlasTexture_dash0"]
+atlas = ExtResource("7_dash")
+region = Rect2(0, 0, 256, 256)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dash1"]
+atlas = ExtResource("7_dash")
+region = Rect2(256, 0, 256, 256)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dash2"]
+atlas = ExtResource("7_dash")
+region = Rect2(512, 0, 256, 256)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dash3"]
+atlas = ExtResource("7_dash")
+region = Rect2(0, 256, 256, 256)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dash4"]
+atlas = ExtResource("7_dash")
+region = Rect2(256, 256, 256, 256)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dash5"]
+atlas = ExtResource("7_dash")
+region = Rect2(512, 256, 256, 256)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dash6"]
+atlas = ExtResource("7_dash")
+region = Rect2(0, 512, 256, 256)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dash7"]
+atlas = ExtResource("7_dash")
+region = Rect2(256, 512, 256, 256)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dash8"]
+atlas = ExtResource("7_dash")
+region = Rect2(512, 512, 256, 256)
+
 [sub_resource type="SpriteFrames" id="SpriteFrames_y4r1p"]
 animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dash0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dash1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dash2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dash3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dash4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dash5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dash6")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dash7")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dash8")
+}],
+"loop": false,
+"name": &"Dash",
+"speed": 36.0
+}, {
 "frames": [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_yc10j")

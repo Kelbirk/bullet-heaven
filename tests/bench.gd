@@ -18,7 +18,8 @@ extends SceneTree
 const ENEMY_IDS: Array[StringName] = [&"bandit_thug", &"bandit_cutthroat", &"bandit_archer",
 	&"bandit_brute"]
 ## Weapons added to the starting one.
-const EXTRA_WEAPON_IDS: Array[StringName] = [&"orbit_blades", &"arcane_pulse", &"raise_dead"]
+const EXTRA_WEAPON_IDS: Array[StringName] = [&"orbit_blades", &"arcane_pulse", &"raise_dead",
+	&"chain_lightning", &"heavens_hammer"]
 const TARGET_ENEMIES: int = 150
 const TARGET_PROJECTILES: int = 100
 const STRESS_FACTOR: int = 2

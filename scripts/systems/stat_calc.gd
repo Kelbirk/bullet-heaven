@@ -12,12 +12,13 @@ const PLAYER_STATS: Array[StringName] = [
 ]
 ## WeaponData stats an upgrade may target with a weapon id.
 const WEAPON_STATS: Array[StringName] = [
-	&"damage", &"cooldown", &"count", &"speed", &"lifetime", &"radius", &"area", &"pierce",
+	&"damage", &"cooldown", &"count", &"speed", &"lifetime", &"radius", &"area", &"reach",
+	&"pierce",
 ]
 ## Lowest value each stat can reach, so stacked upgrades never break a weapon or the player.
 const FLOORS: Dictionary[StringName, float] = {
 	&"damage": 0.0, &"cooldown": 0.05, &"count": 1.0, &"speed": 1.0, &"lifetime": 0.05,
-	&"radius": 1.0, &"area": 0.0, &"pierce": 0.0,
+	&"radius": 1.0, &"area": 0.0, &"reach": 0.0, &"pierce": 0.0,
 	&"move_speed": 0.0, &"max_hp": 1.0, &"regen": 0.0, &"pickup_radius": 0.0,
 	&"crit_chance": 0.0, &"xp_gain": 0.0,
 }
